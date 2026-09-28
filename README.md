@@ -41,9 +41,4 @@ Server: Hello from the multithreaded server!
 The server terminal will also report that it served the client and received
 `Hello Server!`.
 
-### Troubleshooting `WinError 10061`
-
-The client connects to `127.0.0.1` on port `5000`. This error means it could
-not find a server listening at that address and port. Make sure you started
-`Lab 3\activity 1\server.py` first and that its terminal is still running,
-then run the client again. The server is in `activity 1`, not `activity2`.
+<img width="780" height="485" alt="Screenshot 2026-09-28 090954" src="https://github.com/user-attachments/assets/b4b8c526-0331-4ed8-867a-3185dae330ae" />
