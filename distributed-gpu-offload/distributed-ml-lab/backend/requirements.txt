@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+websockets
+pydantic
+numpy
+pandas
+scikit-learn
+python-dotenv
+psutil
+python-multipart

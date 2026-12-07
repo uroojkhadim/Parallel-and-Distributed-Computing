@@ -1,0 +1,16 @@
+# Optional: run the worker as a systemd service on Linux.
+#   sudo cp server/offload-worker.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now offload-worker
+[Unit]
+Description=Distributed GPU Offload Worker
+After=network-online.target
+
+[Service]
+User=YOUR_USER
+WorkingDirectory=/opt/distributed-gpu-offload
+Environment=OFFLOAD_TOKEN=change-me
+ExecStart=/usr/bin/python3 server/server.py --host 0.0.0.0 --port 5050 --workdir /var/lib/offload
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

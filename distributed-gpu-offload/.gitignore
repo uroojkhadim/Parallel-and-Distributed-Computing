@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.env
+node_modules/
+dist/
+build/
+workspace/
+samples/
+rendered/
+offload_output/
+*.part
+.venv/
+venv/
+.idea/
+.vscode/
+# keep generated benchmark artefacts out unless you want them in the repo:
+# benchmarks/results/*.png

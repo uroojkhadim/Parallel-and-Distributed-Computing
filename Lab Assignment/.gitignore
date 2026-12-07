@@ -1,0 +1,10 @@
+.venv/
+.pytest_cache/
+.tmp/
+.freebuff/
+__pycache__/
+*.py[cod]
+*.log
+*.pth
+*.part
+

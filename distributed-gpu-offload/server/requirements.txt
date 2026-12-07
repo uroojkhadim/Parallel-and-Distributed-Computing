@@ -1,0 +1,2 @@
+# The worker daemon uses only the Python standard library.
+# System requirements: Python 3.9+, FFmpeg (built with NVENC), NVIDIA driver + nvidia-smi.
