@@ -30,6 +30,17 @@ Built with **Python + PyQt6 + Socket Programming + OS/Shutil**, packageable as a
 4. **Select the discovered PC** under *Connected LAN PCs* and click **Start Direct Transfer**.
 5. **Receive & Save automatically** on the Receiver PC (files and folder trees appear in the configured save folder).
 
+## Step-by-Step Workflow (Two PCs via Wi-Fi)
+
+1. **Connect both PCs to the same Wi-Fi network.** A home/office Wi-Fi network or a Windows Mobile Hotspot works; internet access is not required. Avoid guest networks that isolate connected devices.
+2. **Open LANShare on both PCs.** The receiver starts listening automatically. On the receiving PC, open the *Receive* tab to check the save folder, or click **Set Save Folder** to choose another location. **Auto-accept & Save automatically** is enabled by default; turn it off if you want to approve incoming connections.
+3. **Choose what to send** on the sending PC: click **Select Files** or **Select Folder**, or drag files/folders into the window.
+4. **Find the receiving PC.** In the *Send* tab, click **Scan LAN** (or wait for auto-discovery) and select the receiving PC marked **[Wi-Fi]**.
+5. **Start the transfer.** Click **Start Direct Transfer**. If auto-accept is disabled on the receiver, approve the incoming connection there.
+6. **Check the result.** Follow progress in LANShare; completed files and folders are saved in the receiving PC's configured save folder.
+
+If the receiving PC does not appear, confirm both PCs are on the same Wi-Fi network, that the network allows devices to communicate with each other, and that LANShare is allowed through Windows Firewall. See [Firewall Setup](#firewall-setup-if-auto-discovery-is-blocked).
+
 ---
 
 ## Running from Source
