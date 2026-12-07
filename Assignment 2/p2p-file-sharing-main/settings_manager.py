@@ -32,7 +32,7 @@ class SettingsManager:
             "auto_accept": True,
             "auto_refresh": True,
             "listen_port": 5000,
-            "theme": "dark",
+            "theme": "light",
         }
 
     def save_settings(self):

@@ -18,6 +18,7 @@ from PyQt6.QtWidgets import (
     QDialog,
     QFileDialog,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -29,12 +30,12 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QProgressBar,
     QPushButton,
+    QScrollArea,
+    QStackedWidget,
     QStyle,
     QSystemTrayIcon,
     QTableWidget,
     QTableWidgetItem,
-    QTabWidget,
-    QTextEdit,
     QVBoxLayout,
     QWidget,
 )
@@ -45,71 +46,13 @@ from core import (
     get_active_ipv4_interfaces,
     get_local_ip,
     get_resource_path,
-    sanitize_filename,
 )
 from history_manager import HistoryManager
 from localization import LanguageManager
 from recipient_dialog import RecipientSelectionDialog
 from settings_manager import SettingsManager
+from theme import DARK_STYLESHEET, LIGHT_STYLESHEET, apply_card_shadow
 from web_server import MAX_CONNECTIONS, WebServerThread
-
-DARK_THEME = """
-    QMainWindow, QWidget { background-color: #181a1f; color: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; }
-    QLabel, QLineEdit, QCheckBox, QPushButton, QTableWidget, QListWidget, QTextEdit {
-        color: #f0f2f5; font-size: 13px;
-    }
-    QFrame#headerBanner {
-        background-color: #1f2430;
-        border-bottom: 1px solid #2f3747;
-    }
-    QLineEdit, QTableWidget, QListWidget, QTextEdit {
-        background-color: #232730; border: 1px solid #3a4150; border-radius: 4px; padding: 5px;
-    }
-    QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid #6b7280; background-color: #2b303b; border-radius: 3px; }
-    QCheckBox::indicator:checked { background-color: #0078d7; border: 1px solid #0078d7; }
-    QPushButton { background-color: #2b313d; border: 1px solid #444c5c; border-radius: 5px; padding: 6px 12px; }
-    QPushButton:hover { background-color: #363d4c; }
-    QPushButton:disabled { background-color: #20232b; color: #6c7380; border-color: #2e333e; }
-    QPushButton#primaryBtn { background-color: #0078d7; border-color: #0066b8; color: #ffffff; font-weight: bold; }
-    QPushButton#primaryBtn:hover { background-color: #1084e0; }
-    QPushButton#primaryBtn:disabled { background-color: #24384c; color: #7f97ad; border-color: #2c4359; }
-    QProgressBar { border: 1px solid #3a4150; background: #232730; color: white; text-align: center; border-radius: 4px; min-height: 20px; }
-    QProgressBar::chunk { background-color: #00b894; border-radius: 3px; }
-    QHeaderView::section { background-color: #272c36; color: #e5e7eb; border: 1px solid #3a4150; padding: 4px; }
-    QTableWidget { gridline-color: #323846; }
-    QTabWidget::pane { border: 1px solid #323846; }
-    QTabBar::tab { background: #232730; color: #cbd5e1; padding: 7px 14px; border: 1px solid #323846; border-bottom-color: #323846; border-top-left-radius: 5px; border-top-right-radius: 5px; }
-    QTabBar::tab:selected { background: #2f3542; color: #ffffff; font-weight: bold; border-bottom-color: #2f3542; }
-"""
-
-LIGHT_THEME = """
-    QMainWindow, QWidget { background-color: #f3f5f8; color: #1a1d24; font-family: 'Segoe UI', Arial, sans-serif; }
-    QLabel, QLineEdit, QCheckBox, QPushButton, QTableWidget, QListWidget, QTextEdit {
-        color: #1a1d24; font-size: 13px;
-    }
-    QFrame#headerBanner {
-        background-color: #e4ebf5;
-        border-bottom: 1px solid #c6d1e0;
-    }
-    QLineEdit, QTableWidget, QListWidget, QTextEdit {
-        background-color: #ffffff; border: 1px solid #c5cbd6; border-radius: 4px; padding: 5px; color: #1a1d24;
-    }
-    QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid #8c96a6; background-color: #ffffff; border-radius: 3px; }
-    QCheckBox::indicator:checked { background-color: #0078d7; border: 1px solid #0078d7; }
-    QPushButton { background-color: #e6e9ef; border: 1px solid #bfc6d1; border-radius: 5px; padding: 6px 12px; color: #1a1d24; }
-    QPushButton:hover { background-color: #d9dfe8; }
-    QPushButton:disabled { background-color: #eceff4; color: #9aa2b0; border-color: #d6dbe3; }
-    QPushButton#primaryBtn { background-color: #0078d7; border-color: #0066b8; color: #ffffff; font-weight: bold; }
-    QPushButton#primaryBtn:hover { background-color: #1084e0; }
-    QPushButton#primaryBtn:disabled { background-color: #9ec5e6; color: #eef5fb; border-color: #8bb8de; }
-    QProgressBar { border: 1px solid #bfc6d1; background: #e9edf3; color: #1a1d24; text-align: center; border-radius: 4px; min-height: 20px; }
-    QProgressBar::chunk { background-color: #00a884; border-radius: 3px; }
-    QHeaderView::section { background-color: #dde3ec; color: #1a1d24; border: 1px solid #c5cbd6; padding: 4px; }
-    QTableWidget { gridline-color: #d5dce6; }
-    QTabWidget::pane { border: 1px solid #c5cbd6; }
-    QTabBar::tab { background: #e2e7ef; color: #333a47; padding: 7px 14px; border: 1px solid #c5cbd6; border-bottom-color: #c5cbd6; border-top-left-radius: 5px; border-top-right-radius: 5px; }
-    QTabBar::tab:selected { background: #f3f5f8; color: #111827; font-weight: bold; border-bottom-color: #f3f5f8; }
-"""
 
 log_path = os.path.join(tempfile.gettempdir(), "lanshare_app.log")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s", filename=log_path)
@@ -118,7 +61,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(
 class TimedMessageBox(QMessageBox):
     """QMessageBox with automatic timeout."""
 
-    def __init__(self, timeout_ms=10000, parent=None):
+    def __init__(self, timeout_ms=15000, parent=None):
         super().__init__(parent)
         self.timeout_ms = timeout_ms
         self.timer = QTimer(self)
@@ -151,17 +94,16 @@ class MD5Worker(QThread):
                 self.md5_calculated.emit(fp, "Folder")
                 continue
             try:
-                md5 = compute_md5(fp)
-                self.md5_calculated.emit(fp, md5)
+                self.md5_calculated.emit(fp, compute_md5(fp))
             except Exception as e:
                 logging.error(f"MD5 Error for {fp}: {e}")
                 self.md5_calculated.emit(fp, "Error")
 
 
 class DiscoveryWorker(QThread):
-    """Asynchronous LAN peer discovery worker (keeps UI responsive)."""
+    """Asynchronous Wi-Fi / LAN peer discovery worker."""
 
-    peers_found = pyqtSignal(list, bool)  # list of peer dicts, is_manual
+    peers_found = pyqtSignal(list, bool)
 
     def __init__(self, timeout=2.0, is_manual=False):
         super().__init__()
@@ -176,83 +118,6 @@ class DiscoveryWorker(QThread):
         except Exception as e:
             logging.error(f"Discovery worker error: {e}")
             self.peers_found.emit([], self.is_manual)
-
-
-class SendDataDialog(QDialog):
-    """Dialog to compose text/raw data for direct LAN transfer."""
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle("Send Text / Data over LAN")
-        self.setMinimumSize(440, 300)
-        layout = QVBoxLayout(self)
-
-        layout.addWidget(QLabel("Label / Title:"))
-        self.title_input = QLineEdit("LAN Data Snippet")
-        layout.addWidget(self.title_input)
-
-        layout.addWidget(QLabel("Text or Data Payload:"))
-        self.text_input = QTextEdit()
-        self.text_input.setPlaceholderText("Paste text, notes, links, or structured data to send directly over LAN...")
-        layout.addWidget(self.text_input)
-
-        btns = QHBoxLayout()
-        btns.addStretch()
-        cancel_btn = QPushButton("Cancel")
-        cancel_btn.clicked.connect(self.reject)
-        send_btn = QPushButton("Send Data")
-        send_btn.setObjectName("primaryBtn")
-        send_btn.clicked.connect(self.accept)
-        btns.addWidget(cancel_btn)
-        btns.addWidget(send_btn)
-        layout.addLayout(btns)
-
-    def get_data(self):
-        return self.title_input.text().strip() or "Text Data", self.text_input.toPlainText()
-
-
-class ReceivedDataDialog(QDialog):
-    """Display incoming text/data transferred over LAN with copy and save actions."""
-
-    def __init__(self, sender, title, content, save_dir, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle(f"Received Data: {title}")
-        self.setMinimumSize(460, 320)
-        self.content = content
-        self.title = title
-        self.save_dir = save_dir
-
-        layout = QVBoxLayout(self)
-        layout.addWidget(QLabel(f"From: {sender}  |  Title: {title}"))
-
-        self.viewer = QTextEdit()
-        self.viewer.setReadOnly(True)
-        self.viewer.setPlainText(content)
-        layout.addWidget(self.viewer)
-
-        btns = QHBoxLayout()
-        copy_btn = QPushButton("Copy to Clipboard")
-        copy_btn.clicked.connect(self._copy)
-        save_btn = QPushButton("Save as .txt")
-        save_btn.clicked.connect(self._save_txt)
-        close_btn = QPushButton("Close")
-        close_btn.clicked.connect(self.accept)
-        btns.addWidget(copy_btn)
-        btns.addWidget(save_btn)
-        btns.addStretch()
-        btns.addWidget(close_btn)
-        layout.addLayout(btns)
-
-    def _copy(self):
-        QApplication.clipboard().setText(self.content)
-
-    def _save_txt(self):
-        default_name = f"{sanitize_filename(self.title)}.txt"
-        default_path = os.path.join(self.save_dir or os.path.expanduser("~"), default_name)
-        path, _ = QFileDialog.getSaveFileName(self, "Save Data as Text File", default_path, "Text Files (*.txt);;All Files (*)")
-        if path:
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(self.content)
 
 
 class MainWindow(QMainWindow):
@@ -272,15 +137,15 @@ class MainWindow(QMainWindow):
         self.lang_manager.language_changed.connect(self.update_ui_text)
         self._connect_finished.connect(self._on_connect_finished)
 
-        self.setWindowTitle(self.lang_manager.get("window_title"))
+        self.setWindowTitle("LANShare — Wi-Fi & LAN File Sharing")
         icon_path = get_resource_path("app.ico")
         if os.path.exists(icon_path):
             self.setWindowIcon(QIcon(icon_path))
 
-        w = self.settings_manager.get("window_width", 1060)
+        w = self.settings_manager.get("window_width", 1120)
         h = self.settings_manager.get("window_height", 740)
-        x = self.settings_manager.get("window_x", 100)
-        y = self.settings_manager.get("window_y", 100)
+        x = self.settings_manager.get("window_x", 80)
+        y = self.settings_manager.get("window_y", 80)
         self.resize(w, h)
         self.move(x, y)
         self.setMinimumSize(980, 680)
@@ -291,284 +156,485 @@ class MainWindow(QMainWindow):
         self.md5_worker = None
         self.discovery_worker = None
         self.filenames = []
+        self.discovered_peers = []
+        self.chat_messages = {}  # peer_key -> list of (is_me, sender, text, timestamp)
+        self.active_chat_peer = None
         self.web_active = False
         self._pending_auto_send = False
         self._is_transferring = False
         self._is_quitting = False
+        self._pending_conn_socket = None
+        self._pending_perm_socket = None
 
+        self.current_theme = self.settings_manager.get("theme", "light")
+
+        # Root Layout: Sidebar + Content Stack
         central_widget = QWidget()
         self.setCentralWidget(central_widget)
-        main_layout = QVBoxLayout(central_widget)
-        main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.setSpacing(0)
+        root_layout = QHBoxLayout(central_widget)
+        root_layout.setContentsMargins(0, 0, 0, 0)
+        root_layout.setSpacing(0)
 
-        # Header Banner (LANShare branding + live Ethernet/LAN interface status)
-        header_frame = QFrame()
-        header_frame.setObjectName("headerBanner")
-        header_layout = QHBoxLayout(header_frame)
-        header_layout.setContentsMargins(14, 8, 14, 8)
+        self._build_sidebar(root_layout)
 
-        title_col = QVBoxLayout()
-        self.banner_title = QLabel("LANShare  |  LAN & Wi-Fi File, Folder & Data Transfer")
-        self.banner_title.setStyleSheet("font-size: 15px; font-weight: bold;")
-        self.banner_subtitle = QLabel("Direct Ethernet Cable & Local Wi-Fi Transfer  •  No USB or Internet Required")
-        self.banner_subtitle.setStyleSheet("font-size: 11px; opacity: 0.8;")
-        title_col.addWidget(self.banner_title)
-        title_col.addWidget(self.banner_subtitle)
-        header_layout.addLayout(title_col)
-        header_layout.addStretch()
+        self.pages = QStackedWidget()
+        root_layout.addWidget(self.pages, 1)
 
-        self.network_info_label = QLabel("")
-        self.network_info_label.setStyleSheet("font-size: 12px; font-family: Consolas, monospace;")
-        header_layout.addWidget(self.network_info_label)
-        main_layout.addWidget(header_frame)
+        self._build_dashboard_page()  # 0
+        self._build_sender_page()     # 1
+        self._build_receiver_page()   # 2
+        self._build_chat_page()       # 3
+        self._build_history_page()    # 4
+        self._build_mobile_page()     # 5
+        self._build_settings_page()   # 6
 
-        # Main Tabs
-        self.tabs = QTabWidget()
-        main_layout.addWidget(self.tabs)
-
-        # Corner Controls (Refresh, Language, Theme)
-        corner_widget = QWidget()
-        corner_layout = QHBoxLayout(corner_widget)
-        corner_layout.setContentsMargins(0, 0, 6, 0)
-        corner_layout.setSpacing(8)
-
-        refresh_btn = QPushButton("↻")
-        refresh_btn.setToolTip("Refresh App (Reset State)")
-        refresh_btn.setFixedSize(30, 28)
-        refresh_btn.clicked.connect(self.on_app_refresh)
-        corner_layout.addWidget(refresh_btn)
-
-        self.lang_label = QLabel("Language:")
-        corner_layout.addWidget(self.lang_label)
-        self.lang_combo = QComboBox()
-        self.lang_combo.addItem("English", "en")
-        self.lang_combo.addItem("Русский", "ru")
-        self.lang_combo.addItem("Қазақша", "kk")
-        current_lang = self.settings_manager.get("language", "en")
-        index = self.lang_combo.findData(current_lang)
-        if index >= 0:
-            self.lang_combo.setCurrentIndex(index)
-        self.lang_combo.currentIndexChanged.connect(self.change_language)
-        corner_layout.addWidget(self.lang_combo)
-
-        self.theme_btn = QPushButton("Toggle Theme")
-        self.theme_btn.clicked.connect(self.toggle_theme)
-        corner_layout.addWidget(self.theme_btn)
-
-        self.tabs.setCornerWidget(corner_widget, Qt.Corner.TopRightCorner)
-
-        # System Tray
-        self.tray_icon = QSystemTrayIcon(self)
-        if os.path.exists(icon_path):
-            self.tray_icon.setIcon(QIcon(icon_path))
-        else:
-            self.tray_icon.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon))
-        tray_menu = QMenu()
-        restore_action = QAction("Restore LANShare", self)
-        restore_action.triggered.connect(self.showNormal)
-        quit_action = QAction("Quit", self)
-        quit_action.triggered.connect(self.quit_app)
-        tray_menu.addAction(restore_action)
-        tray_menu.addAction(quit_action)
-        self.tray_icon.setContextMenu(tray_menu)
-        self.tray_icon.show()
-        self.tray_icon.activated.connect(lambda reason: self.on_tray_icon_activated(reason))
-
-        # Build Tabs
-        self._build_send_tab()
-        self._build_receive_tab()
-        self._build_history_tab()
-        self._build_mobile_tab()
-
-        # Theme & Language
-        self.current_theme = self.settings_manager.get("theme", "dark")
+        self._setup_tray(icon_path)
         self.apply_theme()
         self.lang_manager.set_language(self.settings_manager.get("language", "en"))
         self.update_ui_text()
-        self.update_network_banner()
+        self.switch_page(0)
+        self.refresh_dashboard()
 
-        # Timers: Network info refresh + Auto-discovery
+        # Background timers
         self.net_timer = QTimer(self)
-        self.net_timer.timeout.connect(self.update_network_banner)
-        self.net_timer.start(5000)
+        self.net_timer.timeout.connect(self.refresh_dashboard)
+        self.net_timer.start(4000)
 
         self.discovery_timer = QTimer(self)
         self.discovery_timer.timeout.connect(self._auto_refresh_peers)
-        self.discovery_timer.start(4000)
+        self.discovery_timer.start(4500)
 
-        # Plug-and-play startup: auto-start receiver & run initial LAN scan
+        # Auto-start receiver & initial scan
         QTimer.singleShot(250, lambda: self.start_receive_clicked(silent=True))
         QTimer.singleShot(500, lambda: self.search_receivers(is_manual=False))
 
-    def _build_send_tab(self):
-        send_tab = QWidget()
-        send_layout = QVBoxLayout(send_tab)
-        send_layout.setContentsMargins(10, 10, 10, 10)
-        send_layout.setSpacing(8)
+    # ---------- Sidebar ----------
+    def _build_sidebar(self, root_layout):
+        sidebar = QFrame()
+        sidebar.setObjectName("sidebar")
+        sidebar.setFixedWidth(220)
+        sb_layout = QVBoxLayout(sidebar)
+        sb_layout.setContentsMargins(14, 18, 14, 14)
+        sb_layout.setSpacing(6)
 
-        top_row = QHBoxLayout()
+        logo = QLabel("⚡ LANShare")
+        logo.setObjectName("appLogo")
+        tagline = QLabel("Wi-Fi & Direct LAN Transfer")
+        tagline.setObjectName("appTagline")
+        sb_layout.addWidget(logo)
+        sb_layout.addWidget(tagline)
+        sb_layout.addSpacing(14)
 
-        # Left Column: Files, Folders & Data
-        file_col = QVBoxLayout()
-        file_btns_row = QHBoxLayout()
+        self.nav_buttons = []
+        nav_items = [
+            ("🏠  Dashboard", 0),
+            ("📤  Sender", 1),
+            ("📥  Receiver", 2),
+            ("💬  Chat", 3),
+            ("🕘  Transfer History", 4),
+            ("📱  Mobile Share", 5),
+            ("⚙️  Settings", 6),
+        ]
+        for text, idx in nav_items:
+            btn = QPushButton(text)
+            btn.setObjectName("navBtn")
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(lambda checked=False, i=idx: self.switch_page(i))
+            sb_layout.addWidget(btn)
+            self.nav_buttons.append(btn)
+
+        sb_layout.addStretch()
+
+        self.sidebar_status_card = QFrame()
+        self.sidebar_status_card.setObjectName("card")
+        sc_layout = QVBoxLayout(self.sidebar_status_card)
+        sc_layout.setContentsMargins(10, 10, 10, 10)
+        sc_layout.setSpacing(4)
+        self.sb_ip_label = QLabel("IP: Detecting...")
+        self.sb_ip_label.setObjectName("mutedLabel")
+        self.sb_recv_label = QLabel("Receiver: Starting...")
+        self.sb_recv_label.setObjectName("mutedLabel")
+        sc_layout.addWidget(self.sb_ip_label)
+        sc_layout.addWidget(self.sb_recv_label)
+        sb_layout.addWidget(self.sidebar_status_card)
+
+        root_layout.addWidget(sidebar)
+
+    def switch_page(self, index):
+        self.pages.setCurrentIndex(index)
+        for i, btn in enumerate(self.nav_buttons):
+            btn.setProperty("active", "true" if i == index else "false")
+            btn.style().unpolish(btn)
+            btn.style().polish(btn)
+        if index == 0:
+            self.refresh_dashboard()
+        elif index == 3:
+            self._refresh_chat_contacts()
+
+    def _make_card(self):
+        card = QFrame()
+        card.setObjectName("card")
+        apply_card_shadow(card)
+        return card
+
+    # ---------- Page 0: Dashboard ----------
+    def _build_dashboard_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(24, 20, 24, 20)
+        layout.setSpacing(16)
+
+        title = QLabel("Dashboard")
+        title.setObjectName("pageTitle")
+        subtitle = QLabel("Overview of your Wi-Fi / LAN connection, connected devices, and recent transfers.")
+        subtitle.setObjectName("pageSubtitle")
+        layout.addWidget(title)
+        layout.addWidget(subtitle)
+
+        # 4 Status Cards
+        cards_row = QHBoxLayout()
+        cards_row.setSpacing(14)
+
+        def _stat_card(heading, initial_val):
+            c = self._make_card()
+            cl = QVBoxLayout(c)
+            cl.setContentsMargins(16, 14, 16, 14)
+            cl.setSpacing(6)
+            h_lbl = QLabel(heading)
+            h_lbl.setObjectName("mutedLabel")
+            v_lbl = QLabel(initial_val)
+            v_lbl.setObjectName("statValue")
+            v_lbl.setWordWrap(True)
+            cl.addWidget(h_lbl)
+            cl.addWidget(v_lbl)
+            return c, v_lbl
+
+        c1, self.dash_wifi_val = _stat_card("Wi-Fi / LAN Status", "Checking...")
+        c2, self.dash_ip_val = _stat_card("Local IP Address", get_local_ip())
+        c3, self.dash_peers_val = _stat_card("Connected Devices", "0")
+        c4, self.dash_recv_val = _stat_card("Receiver Status", "Active")
+        for c in (c1, c2, c3, c4):
+            cards_row.addWidget(c, 1)
+        layout.addLayout(cards_row)
+
+        # Quick Actions
+        actions_card = self._make_card()
+        ac_layout = QHBoxLayout(actions_card)
+        ac_layout.setContentsMargins(16, 12, 16, 12)
+        ac_label = QLabel("Quick Actions")
+        ac_label.setObjectName("cardTitle")
+        ac_layout.addWidget(ac_label)
+        ac_layout.addStretch()
+
+        btn_send = QPushButton("📤  Send Files / Folders")
+        btn_send.setObjectName("primaryBtn")
+        btn_send.clicked.connect(lambda: self.switch_page(1))
+        btn_recv = QPushButton("📥  Open Receiver")
+        btn_recv.clicked.connect(lambda: self.switch_page(2))
+        btn_chat = QPushButton("💬  Open Chat")
+        btn_chat.clicked.connect(lambda: self.switch_page(3))
+        btn_scan = QPushButton("🔍  Scan Devices")
+        btn_scan.clicked.connect(lambda: self.search_receivers(is_manual=True))
+        for b in (btn_send, btn_recv, btn_chat, btn_scan):
+            ac_layout.addWidget(b)
+        layout.addWidget(actions_card)
+
+        # Recent Transfers Card
+        recent_card = self._make_card()
+        rc_layout = QVBoxLayout(recent_card)
+        rc_layout.setContentsMargins(16, 14, 16, 14)
+        rc_layout.setSpacing(10)
+        rc_head = QHBoxLayout()
+        rc_title = QLabel("Recent File Transfers")
+        rc_title.setObjectName("cardTitle")
+        rc_view_all = QPushButton("View Full History →")
+        rc_view_all.clicked.connect(lambda: self.switch_page(4))
+        rc_head.addWidget(rc_title)
+        rc_head.addStretch()
+        rc_head.addWidget(rc_view_all)
+        rc_layout.addLayout(rc_head)
+
+        self.dash_recent_table = QTableWidget()
+        self.dash_recent_table.setColumnCount(5)
+        self.dash_recent_table.setHorizontalHeaderLabels(["Time", "Type", "File / Folder", "Size (MB)", "Status"])
+        self.dash_recent_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.dash_recent_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        rc_layout.addWidget(self.dash_recent_table)
+        layout.addWidget(recent_card, 1)
+
+        self.pages.addWidget(page)
+
+    def refresh_dashboard(self):
+        ifaces = get_active_ipv4_interfaces()
+        pc_name = platform.node() or "This PC"
+        if ifaces:
+            primary = ifaces[0]
+            self.dash_wifi_val.setText(f"Connected ({primary['name']})")
+            self.dash_ip_val.setText(", ".join(i["ip"] for i in ifaces[:2]))
+            self.sb_ip_label.setText(f"IP: {primary['ip']}")
+        else:
+            self.dash_wifi_val.setText("Offline / No Adapter")
+            self.dash_ip_val.setText("127.0.0.1")
+            self.sb_ip_label.setText("IP: Offline")
+
+        peer_count = len(self.discovered_peers)
+        self.dash_peers_val.setText(f"{peer_count} Nearby")
+        recv_active = self.receiver_app is not None
+        self.dash_recv_val.setText("Active (Port 5000)" if recv_active else "Disabled")
+        self.sb_recv_label.setText("Receiver: Active" if recv_active else "Receiver: Off")
+
+        if hasattr(self, "recv_device_name_val"):
+            self.recv_device_name_val.setText(pc_name)
+            self.recv_local_ip_val.setText(self.dash_ip_val.text())
+
+        # Populate recent transfers (top 6)
+        self.dash_recent_table.setRowCount(0)
+        for entry in self.history_manager.get_history()[:6]:
+            r = self.dash_recent_table.rowCount()
+            self.dash_recent_table.insertRow(r)
+            self.dash_recent_table.setItem(r, 0, QTableWidgetItem(entry.get("timestamp", "")))
+            self.dash_recent_table.setItem(r, 1, QTableWidgetItem(entry.get("direction", "")))
+            self.dash_recent_table.setItem(r, 2, QTableWidgetItem(entry.get("filename", "")))
+            self.dash_recent_table.setItem(r, 3, QTableWidgetItem(str(entry.get("size_mb", ""))))
+            self.dash_recent_table.setItem(r, 4, QTableWidgetItem(entry.get("status", "")))
+
+    # ---------- Page 1: Sender ----------
+    def _build_sender_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(24, 20, 24, 20)
+        layout.setSpacing(14)
+
+        title = QLabel("Sender")
+        title.setObjectName("pageTitle")
+        subtitle = QLabel("Select files or folders, pick a nearby device on Wi-Fi/LAN, and start transferring.")
+        subtitle.setObjectName("pageSubtitle")
+        layout.addWidget(title)
+        layout.addWidget(subtitle)
+
+        body = QHBoxLayout()
+        body.setSpacing(16)
+
+        # Left Card: Files + Drag & Drop
+        left_card = self._make_card()
+        lc_layout = QVBoxLayout(left_card)
+        lc_layout.setContentsMargins(16, 14, 16, 14)
+        lc_layout.setSpacing(10)
+
+        drop_zone = QFrame()
+        drop_zone.setObjectName("dropZone")
+        dz_layout = QVBoxLayout(drop_zone)
+        dz_layout.setContentsMargins(16, 16, 16, 16)
+        dz_layout.setSpacing(8)
+        dz_title = QLabel("📁  Drag & drop files or folders here")
+        dz_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        dz_title.setStyleSheet("font-weight: 600; font-size: 14px;")
+        dz_btns = QHBoxLayout()
+        dz_btns.addStretch()
         self.file_btn = QPushButton("Select Files")
+        self.file_btn.setObjectName("primaryBtn")
         self.file_btn.clicked.connect(self.select_files)
         self.folder_btn = QPushButton("Select Folder")
         self.folder_btn.clicked.connect(self.select_folder)
-        self.send_data_btn = QPushButton("Send Text / Data")
-        self.send_data_btn.clicked.connect(self.send_text_data_clicked)
-        self.clear_file_btn = QPushButton("Clear Files")
+        self.clear_file_btn = QPushButton("Clear")
         self.clear_file_btn.clicked.connect(self.clear_files)
-        file_btns_row.addWidget(self.file_btn)
-        file_btns_row.addWidget(self.folder_btn)
-        file_btns_row.addWidget(self.send_data_btn)
-        file_btns_row.addWidget(self.clear_file_btn)
-        file_col.addLayout(file_btns_row)
+        dz_btns.addWidget(self.file_btn)
+        dz_btns.addWidget(self.folder_btn)
+        dz_btns.addWidget(self.clear_file_btn)
+        dz_btns.addStretch()
+        dz_layout.addWidget(dz_title)
+        dz_layout.addLayout(dz_btns)
+        lc_layout.addWidget(drop_zone)
 
         self.file_table = QTableWidget()
         self.file_table.setColumnCount(4)
-        self.file_table.setHorizontalHeaderLabels(["File / Folder", "Size (MB)", "MD5 (Preview)", "Status"])
+        self.file_table.setHorizontalHeaderLabels(["File / Folder", "Size (MB)", "MD5", "Status"])
         self.file_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.file_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.file_table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.file_table.customContextMenuRequested.connect(self.show_sender_file_context_menu)
-        file_col.addWidget(self.file_table)
+        lc_layout.addWidget(self.file_table, 1)
 
-        drop_hint = QLabel("Tip: Drag & drop files or entire folders anywhere into this window.")
-        drop_hint.setStyleSheet("font-size: 11px; opacity: 0.75;")
-        file_col.addWidget(drop_hint)
-        top_row.addLayout(file_col, 3)
+        self.compress_check = QCheckBox("Compress folders into ZIP before sending (auto-extracts on receiver)")
+        lc_layout.addWidget(self.compress_check)
+        body.addWidget(left_card, 3)
 
-        # Right Column: Peer Discovery & Direct Connect
-        peer_col = QVBoxLayout()
-        peer_header = QHBoxLayout()
-        self.discovered_label = QLabel("Connected LAN PCs:")
-        self.discovered_label.setStyleSheet("font-weight: bold;")
-        peer_header.addWidget(self.discovered_label)
-        peer_header.addStretch()
-        self.refresh_btn = QPushButton("↻")
-        self.refresh_btn.setFixedSize(26, 26)
-        self.refresh_btn.setToolTip("Scan LAN")
-        self.refresh_btn.clicked.connect(lambda: self.search_receivers(is_manual=True))
-        peer_header.addWidget(self.refresh_btn)
-        peer_col.addLayout(peer_header)
+        # Right Card: Nearby Devices & Transfer Controls
+        right_card = self._make_card()
+        rc_layout = QVBoxLayout(right_card)
+        rc_layout.setContentsMargins(16, 14, 16, 14)
+        rc_layout.setSpacing(10)
 
-        self.search_btn = QPushButton("Scan LAN")
+        peer_hdr = QHBoxLayout()
+        peer_title = QLabel("Nearby Devices")
+        peer_title.setObjectName("cardTitle")
+        self.search_btn = QPushButton("🔍 Scan")
         self.search_btn.clicked.connect(lambda: self.search_receivers(is_manual=True))
-        peer_col.addWidget(self.search_btn)
+        peer_hdr.addWidget(peer_title)
+        peer_hdr.addStretch()
+        peer_hdr.addWidget(self.search_btn)
+        rc_layout.addLayout(peer_hdr)
+
+        self.discovery_status_lbl = QLabel("Auto-discovering devices on Wi-Fi / LAN...")
+        self.discovery_status_lbl.setObjectName("mutedLabel")
+        rc_layout.addWidget(self.discovery_status_lbl)
 
         self.receiver_list = QListWidget()
         self.receiver_list.itemSelectionChanged.connect(self.on_peer_selected)
-        self.receiver_list.itemDoubleClicked.connect(lambda _: self.connect_to_receiver())
-        peer_col.addWidget(self.receiver_list)
+        rc_layout.addWidget(self.receiver_list, 1)
 
-        # Optional Direct IP connect (for non-broadcast scenarios)
         direct_row = QHBoxLayout()
         self.direct_ip_input = QLineEdit()
-        self.direct_ip_input.setPlaceholderText("Optional Direct IP (e.g. 169.254.1.2:5000)")
-        self.direct_connect_btn = QPushButton("Direct Connect")
+        self.direct_ip_input.setPlaceholderText("Direct IP (e.g. 192.168.1.15:5000)")
+        self.direct_connect_btn = QPushButton("Connect IP")
         self.direct_connect_btn.clicked.connect(self.direct_connect_clicked)
         direct_row.addWidget(self.direct_ip_input)
         direct_row.addWidget(self.direct_connect_btn)
-        peer_col.addLayout(direct_row)
+        rc_layout.addLayout(direct_row)
 
+        conn_row = QHBoxLayout()
         self.connect_btn = QPushButton("Connect")
         self.connect_btn.clicked.connect(self.connect_to_receiver)
         self.connect_btn.setEnabled(False)
-        peer_col.addWidget(self.connect_btn)
-
-        self.send_btn = QPushButton("Start Direct Transfer")
-        self.send_btn.setObjectName("primaryBtn")
-        self.send_btn.clicked.connect(self.send_files)
-        self.send_btn.setEnabled(False)
-        peer_col.addWidget(self.send_btn)
-
         self.disconnect_btn = QPushButton("Disconnect")
         self.disconnect_btn.clicked.connect(self.disconnect_sender)
         self.disconnect_btn.setEnabled(False)
-        peer_col.addWidget(self.disconnect_btn)
+        conn_row.addWidget(self.connect_btn)
+        conn_row.addWidget(self.disconnect_btn)
+        rc_layout.addLayout(conn_row)
 
-        btn_row = QHBoxLayout()
+        self.send_btn = QPushButton("📤  Send Files")
+        self.send_btn.setObjectName("primaryBtn")
+        self.send_btn.setMinimumHeight(38)
+        self.send_btn.clicked.connect(self.send_files)
+        self.send_btn.setEnabled(False)
+        rc_layout.addWidget(self.send_btn)
+
+        ctrl_row = QHBoxLayout()
         self.pause_btn = QPushButton("Pause")
         self.pause_btn.clicked.connect(self.toggle_pause)
         self.pause_btn.setEnabled(False)
-        btn_row.addWidget(self.pause_btn)
         self.stop_btn = QPushButton("Cancel Transfer")
+        self.stop_btn.setObjectName("dangerBtn")
         self.stop_btn.clicked.connect(self.stop_sender_transfer)
         self.stop_btn.setEnabled(False)
-        btn_row.addWidget(self.stop_btn)
-        peer_col.addLayout(btn_row)
+        ctrl_row.addWidget(self.pause_btn)
+        ctrl_row.addWidget(self.stop_btn)
+        rc_layout.addLayout(ctrl_row)
 
         self.selected_peer_label = QLabel("Selected: none")
-        peer_col.addWidget(self.selected_peer_label)
-        self.connection_status_label = QLabel("Connection: Disconnected")
+        self.selected_peer_label.setObjectName("mutedLabel")
+        self.connection_status_label = QLabel("Status: Disconnected")
+        self.connection_status_label.setObjectName("mutedLabel")
         self.connection_status_label.setWordWrap(True)
-        peer_col.addWidget(self.connection_status_label)
+        rc_layout.addWidget(self.selected_peer_label)
+        rc_layout.addWidget(self.connection_status_label)
 
-        self.auto_refresh_checkbox = QCheckBox("Auto-discover connected PCs")
-        self.auto_refresh_checkbox.setChecked(self.settings_manager.get("auto_refresh", True))
-        peer_col.addWidget(self.auto_refresh_checkbox)
+        body.addWidget(right_card, 2)
+        layout.addLayout(body, 1)
 
-        top_row.addLayout(peer_col, 2)
-        send_layout.addLayout(top_row)
-
-        opts_row = QHBoxLayout()
-        self.compress_check = QCheckBox("Bulk Folder Compress & Send (zip + auto-extract)")
-        opts_row.addWidget(self.compress_check)
-        opts_row.addStretch()
-        send_layout.addLayout(opts_row)
-
-        actions_row = QHBoxLayout()
+        # Bottom Progress Card
+        prog_card = self._make_card()
+        pc_layout = QHBoxLayout(prog_card)
+        pc_layout.setContentsMargins(16, 12, 16, 12)
         self.progress = QProgressBar()
-        self.progress_label = QLabel("Progress: 0%")
-        self.stats_label = QLabel("Speed: - | ETA: -")
-        self.stats_label.setMinimumWidth(280)
-        actions_row.addWidget(self.progress, 2)
-        actions_row.addWidget(self.progress_label)
-        actions_row.addWidget(self.stats_label, 1)
-        send_layout.addLayout(actions_row)
+        self.progress_label = QLabel("0%")
+        self.stats_label = QLabel("Speed: -  |  ETA: -")
+        self.stats_label.setObjectName("mutedLabel")
+        self.stats_label.setMinimumWidth(290)
+        pc_layout.addWidget(self.progress, 2)
+        pc_layout.addWidget(self.progress_label)
+        pc_layout.addWidget(self.stats_label)
+        layout.addWidget(prog_card)
 
-        self.tabs.addTab(send_tab, "Send")
+        self.pages.addWidget(page)
 
-    def _build_receive_tab(self):
-        receive_tab = QWidget()
-        receive_layout = QVBoxLayout(receive_tab)
-        receive_layout.setContentsMargins(10, 10, 10, 10)
-        receive_layout.setSpacing(8)
+    # ---------- Page 2: Receiver ----------
+    def _build_receiver_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(24, 20, 24, 20)
+        layout.setSpacing(14)
 
-        port_row = QHBoxLayout()
+        title = QLabel("Receiver")
+        title.setObjectName("pageTitle")
+        subtitle = QLabel("Manage incoming file requests, save location, and receiver availability.")
+        subtitle.setObjectName("pageSubtitle")
+        layout.addWidget(title)
+        layout.addWidget(subtitle)
+
+        # Top Status & Controls Card
+        top_card = self._make_card()
+        tc_layout = QGridLayout(top_card)
+        tc_layout.setContentsMargins(16, 14, 16, 14)
+        tc_layout.setHorizontalSpacing(16)
+        tc_layout.setVerticalSpacing(10)
+
+        self.recv_status_badge = QLabel("● Active")
+        self.recv_status_badge.setObjectName("badgeSuccess")
+        self.recv_device_name_val = QLabel(platform.node() or "This PC")
+        self.recv_local_ip_val = QLabel(get_local_ip())
+
         self.listen_port = QLineEdit(str(self.settings_manager.get("listen_port", 5000)))
-        self.listen_port.setPlaceholderText("Listen Port (5000)")
-        self.listen_port.setMaximumWidth(150)
-        port_row.addWidget(self.listen_port)
-        self.start_receive_btn = QPushButton("Start Receiving")
+        self.listen_port.setMaximumWidth(90)
+        self.start_receive_btn = QPushButton("Enable Receiving")
+        self.start_receive_btn.setObjectName("successBtn")
         self.start_receive_btn.clicked.connect(lambda: self.start_receive_clicked(silent=False))
-        port_row.addWidget(self.start_receive_btn)
-        self.stop_receive_btn = QPushButton("Stop Receiving")
+        self.stop_receive_btn = QPushButton("Disable Receiving")
+        self.stop_receive_btn.setObjectName("dangerBtn")
         self.stop_receive_btn.clicked.connect(self.stop_receiving)
         self.stop_receive_btn.setEnabled(False)
-        port_row.addWidget(self.stop_receive_btn)
-        port_row.addStretch()
-        receive_layout.addLayout(port_row)
 
-        recv_settings_row = QHBoxLayout()
-        self.save_dir_btn = QPushButton("Set Save Folder")
+        tc_layout.addWidget(QLabel("Receiver Status:"), 0, 0)
+        tc_layout.addWidget(self.recv_status_badge, 0, 1)
+        tc_layout.addWidget(QLabel("Device Name:"), 0, 2)
+        tc_layout.addWidget(self.recv_device_name_val, 0, 3)
+        tc_layout.addWidget(QLabel("Local IP:"), 0, 4)
+        tc_layout.addWidget(self.recv_local_ip_val, 0, 5)
+
+        tc_layout.addWidget(QLabel("Port:"), 1, 0)
+        tc_layout.addWidget(self.listen_port, 1, 1)
+        tc_layout.addWidget(self.start_receive_btn, 1, 2, 1, 2)
+        tc_layout.addWidget(self.stop_receive_btn, 1, 4, 1, 2)
+
+        self.save_dir_btn = QPushButton("Choose Save Folder")
         self.save_dir_btn.clicked.connect(self.choose_save_folder)
-        self.open_save_dir_btn = QPushButton("Open Save Folder")
+        self.open_save_dir_btn = QPushButton("Open Folder")
         self.open_save_dir_btn.clicked.connect(lambda: self.open_file_in_os(self.save_dir))
-        self.save_dir_display = QLabel(f"Save to: {self.save_dir}")
-        self.save_dir_display.setStyleSheet("font-size: 12px; opacity: 0.85;")
-        self.auto_accept_checkbox = QCheckBox("Auto-accept & Save automatically")
+        self.save_dir_display = QLabel(self.save_dir)
+        self.save_dir_display.setObjectName("mutedLabel")
+        self.auto_accept_checkbox = QCheckBox("Auto-accept incoming requests")
         self.auto_accept_checkbox.setChecked(self.settings_manager.get("auto_accept", True))
-        recv_settings_row.addWidget(self.save_dir_btn)
-        recv_settings_row.addWidget(self.open_save_dir_btn)
-        recv_settings_row.addWidget(self.save_dir_display, 1)
-        recv_settings_row.addWidget(self.auto_accept_checkbox)
-        receive_layout.addLayout(recv_settings_row)
 
-        self.received_files_label = QLabel("Received Files & Folders:")
-        receive_layout.addWidget(self.received_files_label)
+        tc_layout.addWidget(self.save_dir_btn, 2, 0, 1, 2)
+        tc_layout.addWidget(self.open_save_dir_btn, 2, 2)
+        tc_layout.addWidget(self.save_dir_display, 2, 3, 1, 2)
+        tc_layout.addWidget(self.auto_accept_checkbox, 2, 5)
+        layout.addWidget(top_card)
+
+        # Incoming Request Banner (visible when manual approval is needed)
+        self.incoming_req_card = self._make_card()
+        irc_layout = QHBoxLayout(self.incoming_req_card)
+        irc_layout.setContentsMargins(16, 12, 16, 12)
+        self.incoming_req_label = QLabel("Incoming Request:")
+        self.incoming_req_label.setStyleSheet("font-weight: 600;")
+        self.btn_accept_req = QPushButton("✓ Accept")
+        self.btn_accept_req.setObjectName("successBtn")
+        self.btn_reject_req = QPushButton("✕ Reject")
+        self.btn_reject_req.setObjectName("dangerBtn")
+        irc_layout.addWidget(self.incoming_req_label, 1)
+        irc_layout.addWidget(self.btn_accept_req)
+        irc_layout.addWidget(self.btn_reject_req)
+        self.incoming_req_card.hide()
+        layout.addWidget(self.incoming_req_card)
+
+        # Received Files History Card
+        table_card = self._make_card()
+        tb_layout = QVBoxLayout(table_card)
+        tb_layout.setContentsMargins(16, 14, 16, 14)
+        hdr = QLabel("Received Files")
+        hdr.setObjectName("cardTitle")
+        tb_layout.addWidget(hdr)
 
         self.received_files_table = QTableWidget()
         self.received_files_table.setColumnCount(4)
@@ -577,37 +643,261 @@ class MainWindow(QMainWindow):
         self.received_files_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.received_files_table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.received_files_table.customContextMenuRequested.connect(self.show_receiver_file_context_menu)
-        receive_layout.addWidget(self.received_files_table)
+        tb_layout.addWidget(self.received_files_table)
+        layout.addWidget(table_card, 1)
 
-        recv_progress_row = QHBoxLayout()
-        self.transfer_progress_label = QLabel("Transfer Progress:")
+        # Receiver Progress Card
+        rprog_card = self._make_card()
+        rp_layout = QHBoxLayout(rprog_card)
+        rp_layout.setContentsMargins(16, 12, 16, 12)
         self.receiver_progress = QProgressBar()
-        self.receiver_progress_label = QLabel("Progress: 0%")
-        self.receiver_stats_label = QLabel("Speed: - | ETA: -")
-        self.receiver_stats_label.setMinimumWidth(260)
+        self.receiver_progress_label = QLabel("0%")
+        self.receiver_stats_label = QLabel("Speed: -  |  ETA: -")
+        self.receiver_stats_label.setObjectName("mutedLabel")
         self.pause_recv_btn = QPushButton("Pause")
         self.pause_recv_btn.clicked.connect(self.toggle_receiver_pause)
         self.pause_recv_btn.setEnabled(False)
-        self.stop_recv_btn = QPushButton("Cancel Transfer")
+        self.stop_recv_btn = QPushButton("Cancel")
+        self.stop_recv_btn.setObjectName("dangerBtn")
         self.stop_recv_btn.clicked.connect(self.stop_receiver_transfer)
         self.stop_recv_btn.setEnabled(False)
-        recv_progress_row.addWidget(self.transfer_progress_label)
-        recv_progress_row.addWidget(self.receiver_progress, 2)
-        recv_progress_row.addWidget(self.receiver_progress_label)
-        recv_progress_row.addWidget(self.receiver_stats_label, 1)
-        recv_progress_row.addWidget(self.pause_recv_btn)
-        recv_progress_row.addWidget(self.stop_recv_btn)
-        receive_layout.addLayout(recv_progress_row)
+        rp_layout.addWidget(self.receiver_progress, 2)
+        rp_layout.addWidget(self.receiver_progress_label)
+        rp_layout.addWidget(self.receiver_stats_label)
+        rp_layout.addWidget(self.pause_recv_btn)
+        rp_layout.addWidget(self.stop_recv_btn)
+        layout.addWidget(rprog_card)
 
-        self.receiver_info_label = QLabel("Listening for incoming LAN transfers...")
-        receive_layout.addWidget(self.receiver_info_label)
-        self.tabs.addTab(receive_tab, "Receive")
+        self.receiver_info_label = QLabel("Listening for incoming transfers...")
+        self.receiver_info_label.setObjectName("mutedLabel")
+        layout.addWidget(self.receiver_info_label)
 
-    def _build_history_tab(self):
-        history_tab = QWidget()
-        history_layout = QVBoxLayout(history_tab)
-        history_layout.setContentsMargins(10, 10, 10, 10)
-        history_layout.setSpacing(8)
+        self.pages.addWidget(page)
+
+    # ---------- Page 3: Chat ----------
+    def _build_chat_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(24, 20, 24, 20)
+        layout.setSpacing(14)
+
+        title = QLabel("Chat")
+        title.setObjectName("pageTitle")
+        subtitle = QLabel("Real-time messaging and quick file attachments over your local Wi-Fi / LAN.")
+        subtitle.setObjectName("pageSubtitle")
+        layout.addWidget(title)
+        layout.addWidget(subtitle)
+
+        chat_split = QHBoxLayout()
+        chat_split.setSpacing(14)
+
+        # Left Contacts Sidebar
+        contacts_card = self._make_card()
+        contacts_card.setFixedWidth(260)
+        cc_layout = QVBoxLayout(contacts_card)
+        cc_layout.setContentsMargins(12, 12, 12, 12)
+        cc_layout.setSpacing(8)
+
+        self.chat_search_input = QLineEdit()
+        self.chat_search_input.setPlaceholderText("🔍 Search devices...")
+        self.chat_search_input.textChanged.connect(self._refresh_chat_contacts)
+        cc_layout.addWidget(self.chat_search_input)
+
+        self.chat_contacts_list = QListWidget()
+        self.chat_contacts_list.itemSelectionChanged.connect(self._on_chat_contact_selected)
+        cc_layout.addWidget(self.chat_contacts_list, 1)
+
+        self.chat_connect_btn = QPushButton("Connect to Chat")
+        self.chat_connect_btn.setObjectName("primaryBtn")
+        self.chat_connect_btn.clicked.connect(self._connect_selected_chat_peer)
+        cc_layout.addWidget(self.chat_connect_btn)
+        chat_split.addWidget(contacts_card)
+
+        # Right Chat Conversation Card
+        conv_card = self._make_card()
+        cv_layout = QVBoxLayout(conv_card)
+        cv_layout.setContentsMargins(16, 14, 16, 14)
+        cv_layout.setSpacing(10)
+
+        self.chat_peer_header = QLabel("No device selected")
+        self.chat_peer_header.setObjectName("cardTitle")
+        self.chat_peer_status = QLabel("● Offline — Select a nearby device and click Connect")
+        self.chat_peer_status.setObjectName("mutedLabel")
+        cv_layout.addWidget(self.chat_peer_header)
+        cv_layout.addWidget(self.chat_peer_status)
+
+        self.chat_scroll = QScrollArea()
+        self.chat_scroll.setWidgetResizable(True)
+        self.chat_container = QWidget()
+        self.chat_messages_layout = QVBoxLayout(self.chat_container)
+        self.chat_messages_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self.chat_messages_layout.setSpacing(8)
+        self.chat_scroll.setWidget(self.chat_container)
+        cv_layout.addWidget(self.chat_scroll, 1)
+
+        self.chat_empty_label = QLabel("No device connected.\nDiscover a device on Wi-Fi/LAN and connect to start real-time messaging.")
+        self.chat_empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.chat_empty_label.setObjectName("mutedLabel")
+        self.chat_messages_layout.addWidget(self.chat_empty_label)
+
+        input_row = QHBoxLayout()
+        self.chat_attach_btn = QPushButton("📎")
+        self.chat_attach_btn.setToolTip("Attach & Send File")
+        self.chat_attach_btn.setFixedWidth(42)
+        self.chat_attach_btn.clicked.connect(self._chat_attach_file)
+        self.chat_input = QLineEdit()
+        self.chat_input.setPlaceholderText("Type a message and press Enter...")
+        self.chat_input.returnPressed.connect(self._send_chat_message_ui)
+        self.chat_send_btn = QPushButton("Send")
+        self.chat_send_btn.setObjectName("primaryBtn")
+        self.chat_send_btn.clicked.connect(self._send_chat_message_ui)
+        input_row.addWidget(self.chat_attach_btn)
+        input_row.addWidget(self.chat_input, 1)
+        input_row.addWidget(self.chat_send_btn)
+        cv_layout.addLayout(input_row)
+
+        chat_split.addWidget(conv_card, 1)
+        layout.addLayout(chat_split, 1)
+        self.pages.addWidget(page)
+
+    def _refresh_chat_contacts(self):
+        query = self.chat_search_input.text().strip().lower() if hasattr(self, "chat_search_input") else ""
+        self.chat_contacts_list.clear()
+        connected_ip = self.sender_app.target_host if (self.sender_app and self.sender_app.connected) else None
+        for peer in self.discovered_peers:
+            ip, port, hostname = peer["ip"], peer["port"], peer["hostname"]
+            if query and query not in hostname.lower() and query not in ip:
+                continue
+            is_online = (connected_ip == ip)
+            dot = "🟢" if is_online else "⚪"
+            item = QListWidgetItem(f"{dot}  {hostname}\n      {ip}:{port} [{peer.get('link', 'LAN')}]")
+            item.setData(Qt.ItemDataRole.UserRole, (ip, port, hostname))
+            self.chat_contacts_list.addItem(item)
+
+    def _on_chat_contact_selected(self):
+        sel = self.chat_contacts_list.selectedItems()
+        if not sel:
+            return
+        ip, port, hostname = sel[0].data(Qt.ItemDataRole.UserRole)
+        self.active_chat_peer = f"{ip}:{port}"
+        self.chat_peer_header.setText(f"{hostname} ({ip}:{port})")
+        is_conn = bool(self.sender_app and self.sender_app.connected and self.sender_app.target_host == ip)
+        if is_conn:
+            self.chat_peer_status.setText("🟢 Online — Connected via TCP")
+        else:
+            self.chat_peer_status.setText("⚪ Offline — Click 'Connect to Chat' to open connection")
+        self._render_chat_history()
+
+    def _connect_selected_chat_peer(self):
+        sel = self.chat_contacts_list.selectedItems()
+        if not sel:
+            QMessageBox.information(self, "Chat", "Select a device from the Contacts list first.")
+            return
+        ip, port, hostname = sel[0].data(Qt.ItemDataRole.UserRole)
+        self._start_connect(ip, port, hostname)
+
+    def _send_chat_message_ui(self):
+        text = self.chat_input.text().strip()
+        if not text:
+            return
+        if not (self.sender_app and self.sender_app.connected) and not (self.receiver_app and self.receiver_app.active_socket):
+            QMessageBox.warning(self, "Not Connected", "Connect to a device first to send messages.")
+            return
+        target_app = self.sender_app if (self.sender_app and self.sender_app.connected) else self.receiver_app
+        target_app.send_chat_message(text)
+        peer_key = self.active_chat_peer or (f"{target_app.target_host}:{target_app.target_port}" if target_app.target_host else "Peer")
+        self._append_chat_bubble(peer_key, True, "You", text)
+        self.chat_input.clear()
+
+    def _chat_attach_file(self):
+        if not (self.sender_app and self.sender_app.connected):
+            QMessageBox.warning(self, "Not Connected", "Connect to a device first to attach and send a file.")
+            return
+        files, _ = QFileDialog.getOpenFileNames(self, "Select File to Send in Chat")
+        if not files:
+            return
+        peer_key = self.active_chat_peer or f"{self.sender_app.target_host}:{self.sender_app.target_port}"
+        for f in files:
+            self._append_chat_bubble(peer_key, True, "You", f"📎 Sending file: {os.path.basename(f)}")
+        self.add_files(files)
+        threading.Thread(target=self.sender_app.send_files, args=(None, None, files, None, True), daemon=True).start()
+
+    @pyqtSlot(str, str)
+    def on_chat_received(self, sender, message):
+        peer_key = self.active_chat_peer or sender
+        self._append_chat_bubble(peer_key, False, sender, message)
+        if self.pages.currentIndex() != 3:
+            self.show_notification(f"Message from {sender}", message)
+
+    def _append_chat_bubble(self, peer_key, is_me, sender, text):
+        ts = time.strftime("%H:%M")
+        self.chat_messages.setdefault(peer_key, []).append((is_me, sender, text, ts))
+        self.active_chat_peer = peer_key
+        self._render_chat_history()
+
+    def _render_chat_history(self):
+        while self.chat_messages_layout.count():
+            item = self.chat_messages_layout.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+
+        msgs = self.chat_messages.get(self.active_chat_peer, [])
+        if not msgs:
+            lbl = QLabel("No messages yet. Send a message or attach a file below.")
+            lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            lbl.setObjectName("mutedLabel")
+            self.chat_messages_layout.addWidget(lbl)
+            return
+
+        for is_me, sender, text, ts in msgs:
+            row = QWidget()
+            rl = QHBoxLayout(row)
+            rl.setContentsMargins(0, 2, 0, 2)
+            bubble = QFrame()
+            bl = QVBoxLayout(bubble)
+            bl.setContentsMargins(12, 8, 12, 8)
+            bl.setSpacing(2)
+            msg_lbl = QLabel(text)
+            msg_lbl.setWordWrap(True)
+            time_lbl = QLabel(f"{sender} • {ts}")
+            time_lbl.setStyleSheet("font-size: 10px; opacity: 0.75;")
+            if is_me:
+                bubble.setStyleSheet("background-color: #2563EB; color: #FFFFFF; border-radius: 12px;")
+                msg_lbl.setStyleSheet("color: #FFFFFF; background: transparent;")
+                time_lbl.setStyleSheet("color: #DBEAFE; font-size: 10px; background: transparent;")
+                rl.addStretch()
+                rl.addWidget(bubble)
+            else:
+                bg = "#E2E8F0" if self.current_theme == "light" else "#334155"
+                fg = "#0F172A" if self.current_theme == "light" else "#F8FAFC"
+                bubble.setStyleSheet(f"background-color: {bg}; color: {fg}; border-radius: 12px;")
+                msg_lbl.setStyleSheet(f"color: {fg}; background: transparent;")
+                time_lbl.setStyleSheet("color: #64748B; font-size: 10px; background: transparent;")
+                rl.addWidget(bubble)
+                rl.addStretch()
+            bl.addWidget(msg_lbl)
+            bl.addWidget(time_lbl)
+            self.chat_messages_layout.addWidget(row)
+
+        QTimer.singleShot(50, lambda: self.chat_scroll.verticalScrollBar().setValue(self.chat_scroll.verticalScrollBar().maximum()))
+
+    # ---------- Page 4: History ----------
+    def _build_history_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(24, 20, 24, 20)
+        layout.setSpacing(14)
+
+        title = QLabel("Transfer History")
+        title.setObjectName("pageTitle")
+        subtitle = QLabel("Complete log of all sent and received files, folders, and data.")
+        subtitle.setObjectName("pageSubtitle")
+        layout.addWidget(title)
+        layout.addWidget(subtitle)
+
+        card = self._make_card()
+        cl = QVBoxLayout(card)
+        cl.setContentsMargins(16, 14, 16, 14)
 
         self.history_table = QTableWidget()
         self.history_table.setColumnCount(7)
@@ -616,125 +906,132 @@ class MainWindow(QMainWindow):
         self.history_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.history_table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.history_table.customContextMenuRequested.connect(self.show_history_context_menu)
-        history_layout.addWidget(self.history_table)
+        cl.addWidget(self.history_table)
 
-        hist_btns = QHBoxLayout()
+        btns = QHBoxLayout()
         self.export_history_btn = QPushButton("Export CSV")
         self.export_history_btn.clicked.connect(self.export_history_csv)
         self.clear_history_btn = QPushButton("Clear History")
         self.clear_history_btn.clicked.connect(self.clear_history)
-        hist_btns.addWidget(self.export_history_btn)
-        hist_btns.addStretch()
-        hist_btns.addWidget(self.clear_history_btn)
-        history_layout.addLayout(hist_btns)
+        btns.addWidget(self.export_history_btn)
+        btns.addStretch()
+        btns.addWidget(self.clear_history_btn)
+        cl.addLayout(btns)
 
-        self.tabs.addTab(history_tab, "History")
+        layout.addWidget(card, 1)
         self.populate_history_table()
+        self.pages.addWidget(page)
 
-    def _build_mobile_tab(self):
-        mobile_tab = QWidget()
-        mobile_layout = QVBoxLayout(mobile_tab)
-        mobile_layout.setContentsMargins(10, 10, 10, 10)
-        mobile_layout.setSpacing(8)
+    # ---------- Page 5: Mobile Share ----------
+    def _build_mobile_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(24, 20, 24, 20)
+        layout.setSpacing(14)
 
-        info_box = QWidget()
-        info_box.setObjectName("infoBox")
-        info_layout = QVBoxLayout(info_box)
+        title = QLabel("Mobile Share")
+        title.setObjectName("pageTitle")
+        subtitle = QLabel("Share files with phones on the same Wi-Fi network via browser.")
+        subtitle.setObjectName("pageSubtitle")
+        layout.addWidget(title)
+        layout.addWidget(subtitle)
+
+        card = self._make_card()
+        ml = QVBoxLayout(card)
+        ml.setContentsMargins(16, 14, 16, 14)
+        ml.setSpacing(10)
 
         self.web_status_label = QLabel("Mobile Server: Stopped")
-        self.web_status_label.setStyleSheet("font-size: 16px; font-weight: bold; color: #fff;")
+        self.web_status_label.setObjectName("cardTitle")
         self.web_url_label = QLabel("URL: -")
-        self.web_url_label.setStyleSheet("font-size: 14px; color: #aaa;")
-        info_layout.addWidget(self.web_status_label)
-        info_layout.addWidget(self.web_url_label)
+        self.web_url_label.setObjectName("mutedLabel")
+        self.otp_display = QLabel("Code: -")
+        self.otp_display.setStyleSheet("font-size: 20px; font-weight: 700; color: #16A34A; font-family: monospace;")
+        ml.addWidget(self.web_status_label)
+        ml.addWidget(self.web_url_label)
+        ml.addWidget(self.otp_display)
 
-        otp_layout = QHBoxLayout()
-        self.otp_label = QLabel("Connection Code:")
-        self.otp_display = QLabel("-")
-        otp_layout.addWidget(self.otp_label)
-        otp_layout.addWidget(self.otp_display)
-        otp_layout.addStretch()
-        info_layout.addLayout(otp_layout)
-        mobile_layout.addWidget(info_box)
-
-        controls_layout = QHBoxLayout()
+        ctrl = QHBoxLayout()
         self.start_web_btn = QPushButton("Start Mobile Server")
-        self.start_web_btn.setMinimumHeight(38)
+        self.start_web_btn.setObjectName("primaryBtn")
         self.start_web_btn.clicked.connect(self.start_web_server)
         self.stop_web_btn = QPushButton("Stop Server")
-        self.stop_web_btn.setMinimumHeight(38)
         self.stop_web_btn.clicked.connect(self.stop_web_server)
         self.stop_web_btn.setEnabled(False)
         self.reset_code_btn = QPushButton("Reset Code")
-        self.reset_code_btn.setMinimumHeight(38)
         self.reset_code_btn.clicked.connect(self.reset_otp_code)
         self.reset_code_btn.setEnabled(False)
-        controls_layout.addWidget(self.start_web_btn)
-        controls_layout.addWidget(self.stop_web_btn)
-        controls_layout.addWidget(self.reset_code_btn)
-        mobile_layout.addLayout(controls_layout)
-
-        shortcuts_layout = QHBoxLayout()
-        self.set_folder_btn = QPushButton("Set Shared Folder")
-        self.set_folder_btn.clicked.connect(self.choose_save_folder)
         self.share_files_btn = QPushButton("Share Files to Mobile...")
         self.share_files_btn.clicked.connect(self.share_files_to_mobile)
-        shortcuts_layout.addWidget(self.set_folder_btn)
-        shortcuts_layout.addWidget(self.share_files_btn)
-        mobile_layout.addLayout(shortcuts_layout)
+        for b in (self.start_web_btn, self.stop_web_btn, self.reset_code_btn, self.share_files_btn):
+            ctrl.addWidget(b)
+        ml.addLayout(ctrl)
 
-        self.devices_count_label = QLabel(f"Authorized Devices (0/{MAX_CONNECTIONS})")
-        self.devices_count_label.setStyleSheet("font-weight: bold; margin-top: 6px;")
-        mobile_layout.addWidget(self.devices_count_label)
-
+        self.devices_count_label = QLabel(f"Authorized Devices: 0/{MAX_CONNECTIONS}")
         self.devices_list = QListWidget()
         self.devices_list.setMaximumHeight(90)
-        mobile_layout.addWidget(self.devices_list)
-
-        self.mobile_folder_info_label = QLabel("Files in your Shared Folder are visible to mobile.")
-        self.mobile_folder_info_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        mobile_layout.addWidget(self.mobile_folder_info_label)
-
-        stats_layout = QVBoxLayout()
-        self.folder_path_label = QLabel(self.save_dir)
-        self.folder_path_label.setWordWrap(True)
-        self.folder_stats_label = QLabel("Loading stats...")
-        stats_layout.addWidget(self.folder_path_label)
-        stats_layout.addWidget(self.folder_stats_label)
-        mobile_layout.addLayout(stats_layout)
-
-        self.mobile_history_label = QLabel("Mobile Transfer History")
-        self.mobile_history_label.setStyleSheet("font-weight: bold; margin-top: 6px;")
-        mobile_layout.addWidget(self.mobile_history_label)
+        ml.addWidget(self.devices_count_label)
+        ml.addWidget(self.devices_list)
 
         self.mobile_history_table = QTableWidget()
         self.mobile_history_table.setColumnCount(4)
         self.mobile_history_table.setHorizontalHeaderLabels(["Type", "File", "Size", "Time"])
         self.mobile_history_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        self.mobile_history_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.mobile_history_table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.mobile_history_table.customContextMenuRequested.connect(self.show_mobile_context_menu)
-        mobile_layout.addWidget(self.mobile_history_table)
+        ml.addWidget(self.mobile_history_table, 1)
 
-        self.clear_mobile_hist_btn = QPushButton("Clear Mobile History")
-        self.clear_mobile_hist_btn.clicked.connect(self.clear_mobile_history)
-        mobile_layout.addWidget(self.clear_mobile_hist_btn)
-
-        self.update_folder_info()
         self.load_mobile_history()
-        self.tabs.addTab(mobile_tab, "Mobile")
+        layout.addWidget(card, 1)
+        self.pages.addWidget(page)
 
-    def update_network_banner(self):
-        pc_name = platform.node() or "This PC"
-        ifaces = get_active_ipv4_interfaces()
-        if ifaces:
-            ip_summary = ", ".join(f"{i['name']}: {i['ip']}" for i in ifaces[:3])
-            if len(ifaces) > 3:
-                ip_summary += f" (+{len(ifaces) - 3})"
-        else:
-            ip_summary = get_local_ip()
-        self.network_info_label.setText(f"PC: {pc_name}  |  {ip_summary}")
+    # ---------- Page 6: Settings ----------
+    def _build_settings_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(24, 20, 24, 20)
+        layout.setSpacing(14)
 
+        title = QLabel("Settings")
+        title.setObjectName("pageTitle")
+        subtitle = QLabel("Customize appearance, language, discovery, and transfer behavior.")
+        subtitle.setObjectName("pageSubtitle")
+        layout.addWidget(title)
+        layout.addWidget(subtitle)
+
+        card = self._make_card()
+        sl = QGridLayout(card)
+        sl.setContentsMargins(18, 18, 18, 18)
+        sl.setVerticalSpacing(14)
+        sl.setHorizontalSpacing(20)
+
+        sl.addWidget(QLabel("Theme:"), 0, 0)
+        self.theme_btn = QPushButton("Switch to Dark Mode")
+        self.theme_btn.clicked.connect(self.toggle_theme)
+        sl.addWidget(self.theme_btn, 0, 1)
+
+        sl.addWidget(QLabel("Language:"), 1, 0)
+        self.lang_combo = QComboBox()
+        self.lang_combo.addItem("English", "en")
+        self.lang_combo.addItem("Русский", "ru")
+        self.lang_combo.addItem("Қазақша", "kk")
+        idx = self.lang_combo.findData(self.settings_manager.get("language", "en"))
+        if idx >= 0:
+            self.lang_combo.setCurrentIndex(idx)
+        self.lang_combo.currentIndexChanged.connect(self.change_language)
+        sl.addWidget(self.lang_combo, 1, 1)
+
+        self.auto_refresh_checkbox = QCheckBox("Auto-discover nearby devices on Wi-Fi / LAN")
+        self.auto_refresh_checkbox.setChecked(self.settings_manager.get("auto_refresh", True))
+        sl.addWidget(self.auto_refresh_checkbox, 2, 0, 1, 2)
+
+        reset_btn = QPushButton("↻  Reset Application State")
+        reset_btn.clicked.connect(self.on_app_refresh)
+        sl.addWidget(reset_btn, 3, 0)
+
+        layout.addWidget(card)
+        layout.addStretch()
+        self.pages.addWidget(page)
+
+    # ---------- Theme & Localization ----------
     def change_language(self, index):
         lang_code = self.lang_combo.currentData()
         self.lang_manager.set_language(lang_code)
@@ -742,40 +1039,21 @@ class MainWindow(QMainWindow):
         self.update_ui_text()
 
     def toggle_theme(self):
-        self.current_theme = "light" if self.current_theme == "dark" else "dark"
+        self.current_theme = "dark" if self.current_theme == "light" else "light"
         self.settings_manager.set("theme", self.current_theme)
         self.apply_theme()
         self.update_ui_text()
+        self._render_chat_history()
 
     def apply_theme(self):
-        if self.current_theme == "light":
-            self.setStyleSheet(LIGHT_THEME)
-            self._set_title_bar_color(dark=False)
-            if hasattr(self, "web_status_label"):
-                self.findChild(QWidget, "infoBox").setStyleSheet(
-                    "background-color: #ffffff; border: 1px solid #c5cbd6; border-radius: 8px; padding: 10px;"
-                )
-                self.web_status_label.setStyleSheet("font-size: 16px; font-weight: bold; color: #1a1d24;")
-                self.web_url_label.setStyleSheet("font-size: 14px; color: #555;")
-                self.folder_stats_label.setStyleSheet("font-weight: bold; color: #1a1d24;")
-                self.folder_path_label.setStyleSheet("color: #555; font-size: 12px;")
-                self.otp_label.setStyleSheet("font-size: 12px; color: #555;")
-                self.otp_display.setStyleSheet("font-size: 24px; font-weight: bold; color: #2e7d32; letter-spacing: 5px; font-family: monospace;")
-        else:
-            self.setStyleSheet(DARK_THEME)
+        if self.current_theme == "dark":
+            self.setStyleSheet(DARK_STYLESHEET)
             self._set_title_bar_color(dark=True)
-            if hasattr(self, "web_status_label"):
-                self.findChild(QWidget, "infoBox").setStyleSheet(
-                    "background-color: #232730; border-radius: 8px; border: 1px solid #3a4150; padding: 10px;"
-                )
-                self.web_status_label.setStyleSheet("font-size: 16px; font-weight: bold; color: #ffffff;")
-                self.web_url_label.setStyleSheet("font-size: 14px; color: #cbd5e1;")
-                self.folder_stats_label.setStyleSheet("font-weight: bold; color: #ffffff;")
-                self.folder_path_label.setStyleSheet("color: #9ca3af; font-size: 12px;")
-                self.otp_label.setStyleSheet("font-size: 12px; color: #9ca3af;")
-                self.otp_display.setStyleSheet("font-size: 24px; font-weight: bold; color: #4CAF50; letter-spacing: 5px; font-family: monospace;")
+        else:
+            self.setStyleSheet(LIGHT_STYLESHEET)
+            self._set_title_bar_color(dark=False)
 
-    def _set_title_bar_color(self, dark=True):
+    def _set_title_bar_color(self, dark=False):
         try:
             hwnd = int(self.winId())
             windll.dwmapi.DwmSetWindowAttribute(hwnd, 20, byref(c_int(1 if dark else 0)), 4)
@@ -783,125 +1061,43 @@ class MainWindow(QMainWindow):
             pass
 
     def update_ui_text(self):
-        _ = self.lang_manager.get
-        self.setWindowTitle(_("window_title"))
-        self.lang_label.setText(_("label_language"))
-        self.file_btn.setText(_("select_files"))
-        self.folder_btn.setText(_("select_folder"))
-        self.send_data_btn.setText(_("send_data_btn"))
-        self.clear_file_btn.setText(_("clear_files"))
-        self.file_table.setHorizontalHeaderLabels([
-            _("header_filename"), _("header_size"), _("header_md5"), _("header_status")
-        ])
-        self.discovered_label.setText(_("discovered_receivers"))
-        self.refresh_btn.setToolTip(_("search_receivers"))
-        if self.search_btn.isEnabled():
-            self.search_btn.setText(_("search_receivers"))
-        self.direct_ip_input.setPlaceholderText(_("direct_ip_placeholder"))
-        self.direct_connect_btn.setText(_("direct_connect_btn"))
-        self.connect_btn.setText(_("connect"))
-        self.send_btn.setText(_("send"))
-        self.disconnect_btn.setText(_("disconnect"))
-        self.stop_btn.setText(_("cancel_transfer"))
-        self.auto_refresh_checkbox.setText(_("auto_refresh"))
-        self.compress_check.setText(_("enable_compression"))
-
-        self.tabs.setTabText(0, _("tab_send"))
-        self.tabs.setTabText(1, _("tab_receive"))
-        self.tabs.setTabText(2, _("tab_history"))
-        self.tabs.setTabText(3, _("tab_mobile"))
-
-        self.listen_port.setPlaceholderText(_("listen_port_placeholder"))
-        self.start_receive_btn.setText(_("start_receiving"))
-        self.stop_receive_btn.setText(_("stop_receiving"))
-        self.save_dir_btn.setText(_("set_save_folder"))
-        self.auto_accept_checkbox.setText(_("auto_accept"))
-        self.received_files_label.setText(_("received_files_label"))
-        self.transfer_progress_label.setText(_("transfer_progress_label"))
-        self.received_files_table.setHorizontalHeaderLabels([
-            _("header_filename"), _("header_size"), _("header_path"), _("header_status")
-        ])
-        self.stop_recv_btn.setText(_("cancel_transfer"))
-
-        self.history_table.setHorizontalHeaderLabels([
-            _("header_timestamp"), _("header_direction"), _("header_filename"),
-            _("header_size"), _("header_peer"), _("header_speed"), _("header_status")
-        ])
-        self.export_history_btn.setText(_("btn_export_history"))
-        self.clear_history_btn.setText(_("btn_clear_history"))
-
-        self.theme_btn.setText(_("mode_light") if self.current_theme == "dark" else _("mode_dark"))
-        self.populate_history_table()
-        self.load_mobile_history()
-        self.mobile_history_table.setHorizontalHeaderLabels([
-            _("header_mobile_type"), _("header_mobile_file"), _("header_mobile_size"), _("header_mobile_time")
-        ])
-        self.start_web_btn.setText(_("btn_start_mobile"))
-        self.stop_web_btn.setText(_("btn_stop_mobile"))
-        self.set_folder_btn.setText(_("btn_set_shared"))
-        self.share_files_btn.setText(_("btn_share_files"))
-        self.mobile_folder_info_label.setText(_("mobile_folder_info"))
-        self.mobile_history_label.setText(_("mobile_hist_label"))
-        self.clear_mobile_hist_btn.setText(_("btn_clear_mobile"))
-        self.otp_label.setText(_("mobile_auth_code"))
-        self.reset_code_btn.setText(_("btn_reset_code"))
-        self.update_devices_count()
+        self.theme_btn.setText("Switch to Light Mode" if self.current_theme == "dark" else "Switch to Dark Mode")
 
     def on_app_refresh(self):
-        """Reset sender/UI state cleanly while keeping receiver active."""
         self.disconnect_sender()
         self.clear_files()
         self.receiver_list.clear()
-        self.selected_peer_label.setText(self.lang_manager.get("selected_none"))
-        self.connection_status_label.setText(self.lang_manager.get("connection_disconnected"))
+        self.discovered_peers = []
+        self.selected_peer_label.setText("Selected: none")
+        self.connection_status_label.setText("Status: Disconnected")
         self.progress.setValue(0)
-        self.progress_label.setText(f"{self.lang_manager.get('progress_prefix')}0%")
-        self.stats_label.setText("Speed: - | ETA: -")
-        self.received_files_table.setRowCount(0)
-        self.receiver_progress.setValue(0)
-        self.receiver_progress_label.setText(f"{self.lang_manager.get('progress_prefix')}0%")
-        self.receiver_stats_label.setText("Speed: - | ETA: -")
+        self.progress_label.setText("0%")
+        self.stats_label.setText("Speed: -  |  ETA: -")
         self.search_receivers(is_manual=False)
-        QMessageBox.information(self, self.lang_manager.get("msg_app_refreshed"), self.lang_manager.get("msg_app_refreshed_body"))
+        QMessageBox.information(self, "App Refreshed", "Application state has been reset.")
 
     # ---------- File & Folder Selection ----------
     def select_files(self):
-        new_files, _ = QFileDialog.getOpenFileNames(self, self.lang_manager.get("select_files"))
-        if new_files:
-            self.add_files(new_files)
+        files, _ = QFileDialog.getOpenFileNames(self, "Select Files")
+        if files:
+            self.add_files(files)
 
     def select_folder(self):
-        folder = QFileDialog.getExistingDirectory(self, self.lang_manager.get("select_folder"))
+        folder = QFileDialog.getExistingDirectory(self, "Select Folder")
         if folder:
             self.add_files([folder])
 
     def get_dir_stats(self, start_path):
-        total_size = 0
-        file_count = 0
-        try:
-            for dirpath, _, filenames in os.walk(start_path):
-                for f in filenames:
-                    fp = os.path.join(dirpath, f)
-                    if not os.path.islink(fp):
-                        total_size += os.path.getsize(fp)
-                        file_count += 1
-        except Exception as e:
-            logging.error(f"Error calculating dir size: {e}")
-        return total_size, file_count
+        total_size, count = 0, 0
+        for dirpath, _, filenames in os.walk(start_path):
+            for f in filenames:
+                fp = os.path.join(dirpath, f)
+                if not os.path.islink(fp):
+                    total_size += os.path.getsize(fp)
+                    count += 1
+        return total_size, count
 
     def add_files(self, new_files):
-        if len(self.filenames) + len(new_files) > 10000:
-            QMessageBox.warning(self, self.lang_manager.get("msg_limit_reached"), self.lang_manager.get("msg_limit_reached_body"))
-            return
-
-        existing_statuses = {}
-        for row in range(self.file_table.rowCount()):
-            name_item = self.file_table.item(row, 0)
-            status_item = self.file_table.item(row, 3)
-            if name_item and status_item:
-                key = name_item.data(Qt.ItemDataRole.UserRole) or name_item.text()
-                existing_statuses[key] = status_item.text()
-
         existing = set(self.filenames)
         for f in new_files:
             if f not in existing and os.path.exists(f):
@@ -911,37 +1107,26 @@ class MainWindow(QMainWindow):
         self.file_table.setRowCount(0)
         for filepath in self.filenames:
             base_name = os.path.basename(os.path.abspath(filepath))
-            row = self.file_table.rowCount()
-            self.file_table.insertRow(row)
-
+            r = self.file_table.rowCount()
+            self.file_table.insertRow(r)
             if os.path.isdir(filepath):
-                total_bytes, count = self.get_dir_stats(filepath)
-                size_mb = total_bytes / (1024 * 1024)
-                display_name = f"📁 {base_name} ({count} files)"
+                tb, cnt = self.get_dir_stats(filepath)
+                size_mb = tb / (1024 * 1024)
+                disp = f"📁 {base_name} ({cnt} files)"
             else:
                 size_mb = os.path.getsize(filepath) / (1024 * 1024)
-                display_name = base_name
-
-            name_item = QTableWidgetItem(display_name)
-            name_item.setData(Qt.ItemDataRole.UserRole, filepath)
-            name_item.setData(Qt.ItemDataRole.UserRole + 1, base_name)
-            name_item.setToolTip(filepath)
-            self.file_table.setItem(row, 0, name_item)
-            self.file_table.setItem(row, 1, QTableWidgetItem(f"{size_mb:.2f}"))
-
-            calc_text = "Folder" if os.path.isdir(filepath) else self.lang_manager.get("status_calculating")
-            calc_item = QTableWidgetItem(calc_text)
-            self.file_table.setItem(row, 2, calc_item)
-
-            status = existing_statuses.get(filepath, self.lang_manager.get("status_pending"))
-            status_widget = QTableWidgetItem(status)
-            if status.lower() in ("sent", "complete", "success"):
-                status_widget.setBackground(Qt.GlobalColor.darkGreen)
-            self.file_table.setItem(row, 3, status_widget)
+                disp = base_name
+            item = QTableWidgetItem(disp)
+            item.setData(Qt.ItemDataRole.UserRole, filepath)
+            item.setData(Qt.ItemDataRole.UserRole + 1, base_name)
+            self.file_table.setItem(r, 0, item)
+            self.file_table.setItem(r, 1, QTableWidgetItem(f"{size_mb:.2f}"))
+            self.file_table.setItem(r, 2, QTableWidgetItem("Folder" if os.path.isdir(filepath) else "..."))
+            self.file_table.setItem(r, 3, QTableWidgetItem("Pending"))
 
         if self.md5_worker and self.md5_worker.isRunning():
             self.md5_worker.cancel()
-            self.md5_worker.wait(500)
+            self.md5_worker.wait(400)
         self.md5_worker = MD5Worker(self.filenames)
         self.md5_worker.md5_calculated.connect(self.on_md5_calculated)
         self.md5_worker.start()
@@ -953,145 +1138,119 @@ class MainWindow(QMainWindow):
             event.ignore()
 
     def dropEvent(self, event):
-        files = [url.toLocalFile() for url in event.mimeData().urls() if url.isLocalFile()]
+        files = [u.toLocalFile() for u in event.mimeData().urls() if u.isLocalFile()]
         if files:
-            self.tabs.setCurrentIndex(0)
+            self.switch_page(1)
             self.add_files(files)
 
     def clear_files(self):
         self.filenames = []
         self.file_table.setRowCount(0)
-        if self.md5_worker and self.md5_worker.isRunning():
-            self.md5_worker.cancel()
 
     def on_md5_calculated(self, filepath, md5_hash):
-        for row in range(self.file_table.rowCount()):
-            item = self.file_table.item(row, 0)
+        for r in range(self.file_table.rowCount()):
+            item = self.file_table.item(r, 0)
             if item and item.data(Qt.ItemDataRole.UserRole) == filepath:
-                preview = md5_hash if md5_hash in ("Folder", "Error") else md5_hash[:10]
-                self.file_table.setItem(row, 2, QTableWidgetItem(preview))
+                self.file_table.setItem(r, 2, QTableWidgetItem(md5_hash[:10] if md5_hash not in ("Folder", "Error") else md5_hash))
                 break
 
-    # ---------- Asynchronous LAN Discovery ----------
+    # ---------- Discovery ----------
     def search_receivers(self, is_manual=True):
         if self.discovery_worker and self.discovery_worker.isRunning():
             return
         if is_manual:
-            self.search_btn.setText(self.lang_manager.get("searching"))
+            self.search_btn.setText("Scanning...")
             self.search_btn.setEnabled(False)
+            self.discovery_status_lbl.setText("Scanning Wi-Fi / LAN for nearby devices...")
         self.discovery_worker = DiscoveryWorker(timeout=2.0, is_manual=is_manual)
         self.discovery_worker.peers_found.connect(self._on_peers_found)
         self.discovery_worker.start()
 
     def _on_peers_found(self, peers, is_manual):
-        self.search_btn.setText(self.lang_manager.get("search_receivers"))
+        self.search_btn.setText("🔍 Scan")
         self.search_btn.setEnabled(True)
+        self.discovered_peers = peers
         self._populate_peers(peers, is_manual=is_manual)
+        self._refresh_chat_contacts()
+        self.refresh_dashboard()
 
     def _populate_peers(self, peers, is_manual=False):
-        selected_key = None
+        sel_key = None
         sel = self.receiver_list.selectedItems()
-        if sel:
-            data = sel[0].data(Qt.ItemDataRole.UserRole)
-            if data:
-                selected_key = (data[0], data[1])
+        if sel and sel[0].data(Qt.ItemDataRole.UserRole):
+            d = sel[0].data(Qt.ItemDataRole.UserRole)
+            sel_key = (d[0], d[1])
 
-        existing = {}
-        for i in range(self.receiver_list.count()):
-            data = self.receiver_list.item(i).data(Qt.ItemDataRole.UserRole)
-            if data:
-                existing[(data[0], data[1])] = i
-
+        self.receiver_list.clear()
         for peer in peers:
             ip, port, hostname = peer["ip"], peer["port"], peer["hostname"]
             link = peer.get("link", "LAN")
-            key = (ip, port)
-            base_label = f"{hostname}  ({ip}:{port})" if hostname and hostname != ip else f"{ip}:{port}"
-            label = f"{base_label}  [{link}]"
-            if key not in existing:
-                item = QListWidgetItem(label)
-                item.setData(Qt.ItemDataRole.UserRole, (ip, port, hostname))
-                self.receiver_list.addItem(item)
-            else:
-                item = self.receiver_list.item(existing[key])
-                item.setText(label)
-                item.setData(Qt.ItemDataRole.UserRole, (ip, port, hostname))
+            label = f"{hostname}  ({ip}:{port})  [{link}]"
+            item = QListWidgetItem(label)
+            item.setData(Qt.ItemDataRole.UserRole, (ip, port, hostname))
+            self.receiver_list.addItem(item)
 
-        if selected_key:
+        if sel_key:
             for i in range(self.receiver_list.count()):
-                data = self.receiver_list.item(i).data(Qt.ItemDataRole.UserRole)
-                if data and (data[0], data[1]) == selected_key:
+                d = self.receiver_list.item(i).data(Qt.ItemDataRole.UserRole)
+                if d and (d[0], d[1]) == sel_key:
                     self.receiver_list.setCurrentRow(i)
                     break
 
-        # Enable Send button when at least a receiver is selected (one-click connect+send!)
-        if self.receiver_list.count() > 0 and not self.receiver_list.selectedItems():
-            self.receiver_list.setCurrentRow(0)
-
-        if is_manual and self.receiver_list.count() == 0:
-            self.connection_status_label.setText(
-                "Connection: No PCs found. Connect via Ethernet cable or same Wi-Fi, open LANShare on receiver, and run fix_firewall.ps1 if blocked."
-            )
+        if self.receiver_list.count() > 0:
+            self.discovery_status_lbl.setText(f"Found {self.receiver_list.count()} device(s) nearby.")
+            if not self.receiver_list.selectedItems():
+                self.receiver_list.setCurrentRow(0)
+        else:
+            self.discovery_status_lbl.setText("No devices found yet. Ensure receiver is open on the same Wi-Fi/LAN.")
 
     def _auto_refresh_peers(self):
-        self.update_folder_info()
         if not self.auto_refresh_checkbox.isChecked():
             return
         if self._is_transferring or (self.sender_app and self.sender_app.connected):
             return
-        if self.tabs.currentIndex() == 0:
-            self.search_receivers(is_manual=False)
+        self.search_receivers(is_manual=False)
 
     def on_peer_selected(self):
         sel = self.receiver_list.selectedItems()
         if not sel:
-            self.selected_peer_label.setText(self.lang_manager.get("selected_none"))
+            self.selected_peer_label.setText("Selected: none")
             if not (self.sender_app and self.sender_app.connected):
                 self.connect_btn.setEnabled(False)
                 self.send_btn.setEnabled(False)
             return
         ip, port, hostname = sel[0].data(Qt.ItemDataRole.UserRole)
-        self.selected_peer_label.setText(f"{self.lang_manager.get('selected_prefix')}{hostname} ({ip}:{port})")
+        self.selected_peer_label.setText(f"Selected: {hostname} ({ip}:{port})")
         if not (self.sender_app and self.sender_app.connected):
             self.connect_btn.setEnabled(True)
             self.send_btn.setEnabled(True)
 
-    # ---------- Connect & Direct Transfer ----------
+    # ---------- Connect & Send ----------
     def direct_connect_clicked(self):
         raw = self.direct_ip_input.text().strip()
         if not raw:
-            QMessageBox.warning(self, "Direct Connect", "Enter receiver IP (e.g. 169.254.1.2 or 192.168.1.10:5000).")
+            QMessageBox.warning(self, "Direct IP", "Enter receiver IP (e.g. 192.168.1.15:5000).")
             return
-        if ":" in raw:
-            ip, port_str = raw.rsplit(":", 1)
-            try:
-                port = int(port_str)
-            except ValueError:
-                QMessageBox.warning(self, self.lang_manager.get("msg_invalid_port"), self.lang_manager.get("msg_invalid_port_body"))
-                return
-        else:
-            ip, port = raw, 5000
+        ip, port = (raw.rsplit(":", 1)[0], int(raw.rsplit(":", 1)[1])) if ":" in raw else (raw, 5000)
         self._start_connect(ip.strip(), port, ip.strip())
 
     def connect_to_receiver(self):
         sel = self.receiver_list.selectedItems()
         if not sel:
-            QMessageBox.warning(self, self.lang_manager.get("msg_no_receiver"), self.lang_manager.get("msg_no_receiver_body"))
+            QMessageBox.warning(self, "No Receiver", "Please select a receiver device first.")
             return
         ip, port, hostname = sel[0].data(Qt.ItemDataRole.UserRole)
         self._start_connect(ip, port, hostname)
 
     def _start_connect(self, ip, port, hostname=""):
         if self.sender_app and self.sender_app.connected:
-            QMessageBox.warning(self, self.lang_manager.get("msg_already_connected"), self.lang_manager.get("msg_already_connected_body"))
             return
-        compress = self.compress_check.isChecked()
-        self.sender_app = P2PApp("send", port=0, compress=compress)
+        self.sender_app = P2PApp("send", port=0, compress=self.compress_check.isChecked())
         self._connect_sender_signals(self.sender_app)
         sender_name = platform.node() or "Sender"
         self.connect_btn.setEnabled(False)
         self.send_btn.setEnabled(False)
-        self.connection_status_label.setText(self.lang_manager.get("connection_connecting").format(f"{ip}:{port}"))
+        self.connection_status_label.setText(f"Status: Connecting to {ip}:{port}...")
 
         def _worker():
             ok = self.sender_app.connect(ip, port, sender_name)
@@ -1104,7 +1263,8 @@ class MainWindow(QMainWindow):
             self.connect_btn.setEnabled(False)
             self.send_btn.setEnabled(True)
             self.disconnect_btn.setEnabled(True)
-            self.selected_peer_label.setText(f"{self.lang_manager.get('selected_prefix')}{target_desc}")
+            self.selected_peer_label.setText(f"Selected: {target_desc}")
+            self._refresh_chat_contacts()
             if self._pending_auto_send:
                 self._pending_auto_send = False
                 self.send_files()
@@ -1114,69 +1274,45 @@ class MainWindow(QMainWindow):
             self.send_btn.setEnabled(bool(self.receiver_list.selectedItems()))
             self.disconnect_btn.setEnabled(False)
 
-    def send_text_data_clicked(self):
-        if not self.sender_app or not self.sender_app.connected:
-            QMessageBox.warning(self, self.lang_manager.get("msg_not_connected"), "Please connect to a receiver first to send text/data.")
-            return
-        if self._is_transferring:
-            QMessageBox.warning(self, "Busy", "Wait for the active file transfer to finish first.")
-            return
-        dlg = SendDataDialog(self)
-        if dlg.exec() == QDialog.DialogCode.Accepted:
-            title, text = dlg.get_data()
-            if not text:
-                return
-            try:
-                byte_len = self.sender_app.send_text_data(text, title=title)
-                peer = self.selected_peer_label.text().replace(self.lang_manager.get("selected_prefix"), "")
-                self.log_history_entry("Send", f"[Data] {title}", f"{byte_len / 1024:.2f} KB", peer, "Success", speed="Instant")
-                QMessageBox.information(self, "Data Sent", f"Sent '{title}' ({byte_len} bytes) over LAN.")
-            except Exception as e:
-                self.show_error(str(e))
-
     def send_files(self):
         if not self.filenames:
-            QMessageBox.warning(self, self.lang_manager.get("msg_no_files"), self.lang_manager.get("msg_no_files_body"))
+            QMessageBox.warning(self, "No Files", "Select files or folders to send first.")
             return
-
         if not self.sender_app or not self.sender_app.connected:
             sel = self.receiver_list.selectedItems()
             if not sel:
-                QMessageBox.warning(self, self.lang_manager.get("msg_not_connected"), self.lang_manager.get("msg_not_connected_body"))
+                QMessageBox.warning(self, "No Receiver", "Select a receiver device first.")
+                return
+            ip, port, hostname = sel[0].data(Qt.ItemDataRole.UserRole)
+            reply = QMessageBox.question(
+                self, "Confirm Target Device",
+                f"Send {len(self.filenames)} item(s) to {hostname} ({ip}:{port})?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            )
+            if reply != QMessageBox.StandardButton.Yes:
                 return
             self._pending_auto_send = True
-            self.connect_to_receiver()
+            self._start_connect(ip, port, hostname)
             return
 
-        pending_files = []
-        for row in range(self.file_table.rowCount()):
-            name_item = self.file_table.item(row, 0)
-            status_item = self.file_table.item(row, 3)
-            if name_item and status_item:
-                text = status_item.text().lower()
-                if "sent" not in text and "complete" not in text and "already" not in text:
-                    fp = name_item.data(Qt.ItemDataRole.UserRole)
-                    if fp:
-                        pending_files.append(fp)
-
-        if not pending_files:
-            QMessageBox.information(self, self.lang_manager.get("msg_all_sent"), self.lang_manager.get("msg_all_sent_body"))
+        pending = []
+        for r in range(self.file_table.rowCount()):
+            ni = self.file_table.item(r, 0)
+            si = self.file_table.item(r, 3)
+            if ni and si and si.text().lower() not in ("sent", "complete", "already present"):
+                pending.append(ni.data(Qt.ItemDataRole.UserRole))
+        if not pending:
+            QMessageBox.information(self, "All Sent", "All selected items have already been sent.")
             return
 
-        # Sync compression checkbox before transfer
         self.sender_app.compress = self.compress_check.isChecked()
         self._is_transferring = True
         self.stop_btn.setEnabled(True)
         self.pause_btn.setEnabled(True)
         self.send_btn.setEnabled(False)
         self.progress.setValue(0)
-        self.progress_label.setText(f"{self.lang_manager.get('progress_prefix')}0%")
-        self.stats_label.setText("Speed: Starting... | ETA: -")
-        threading.Thread(
-            target=self.sender_app.send_files,
-            args=(None, None, pending_files, None, True),
-            daemon=True,
-        ).start()
+        self.progress_label.setText("0%")
+        threading.Thread(target=self.sender_app.send_files, args=(None, None, pending, None, True), daemon=True).start()
 
     def disconnect_sender(self):
         self._pending_auto_send = False
@@ -1187,19 +1323,19 @@ class MainWindow(QMainWindow):
         self.send_btn.setEnabled(bool(self.receiver_list.selectedItems()))
         self.stop_btn.setEnabled(False)
         self.pause_btn.setEnabled(False)
-        self.pause_btn.setText(self.lang_manager.get("pause"))
         self.disconnect_btn.setEnabled(False)
         self.connect_btn.setEnabled(bool(self.receiver_list.selectedItems()))
-        self.connection_status_label.setText(self.lang_manager.get("connection_disconnected"))
+        self.connection_status_label.setText("Status: Disconnected")
+        self._refresh_chat_contacts()
 
     def toggle_pause(self):
         if self.sender_app:
             if not self.sender_app.paused:
                 self.sender_app.pause_transfer()
-                self.pause_btn.setText(self.lang_manager.get("resume"))
+                self.pause_btn.setText("Resume")
             else:
                 self.sender_app.resume_transfer()
-                self.pause_btn.setText(self.lang_manager.get("pause"))
+                self.pause_btn.setText("Pause")
 
     def stop_sender_transfer(self):
         self._is_transferring = False
@@ -1207,22 +1343,13 @@ class MainWindow(QMainWindow):
             self.sender_app.stop_transfer()
         self.stop_btn.setEnabled(False)
         self.pause_btn.setEnabled(False)
-        self.pause_btn.setText(self.lang_manager.get("pause"))
         self.send_btn.setEnabled(True)
-        for row in range(self.file_table.rowCount()):
-            status_item = self.file_table.item(row, 3)
-            if status_item and ("sending" in status_item.text().lower() or "resuming" in status_item.text().lower()):
-                self.file_table.setItem(row, 3, QTableWidgetItem(self.lang_manager.get("status_pending")))
 
-    # ---------- Receiver Controls ----------
+    # ---------- Receiver ----------
     def start_receive_clicked(self, silent=False):
         try:
             port = int(self.listen_port.text() or "5000")
-            if not (1 <= port <= 65535):
-                raise ValueError("Invalid port")
             if self.receiver_app:
-                if not silent:
-                    QMessageBox.warning(self, "Already Receiving", "Receiver is already running.")
                 return
             self.settings_manager.set("listen_port", port)
             self.receiver_app = P2PApp("receive", port=port, compress=True, save_dir=self.save_dir)
@@ -1230,13 +1357,12 @@ class MainWindow(QMainWindow):
             threading.Thread(target=self.receiver_app.start, daemon=True).start()
             self.start_receive_btn.setEnabled(False)
             self.stop_receive_btn.setEnabled(True)
-            local_ip = get_local_ip()
-            self.receiver_info_label.setText(f"Receiver Active on {local_ip}:{port} (Auto-discoverable on LAN)")
-            if not silent:
-                QMessageBox.information(self, "Receiver Started", f"Listening on {local_ip}:{port}\nAnnouncing presence on LAN.")
-        except ValueError:
-            if not silent:
-                QMessageBox.warning(self, self.lang_manager.get("msg_invalid_port"), self.lang_manager.get("msg_invalid_port_body"))
+            self.recv_status_badge.setText("● Active")
+            self.recv_status_badge.setObjectName("badgeSuccess")
+            self.recv_status_badge.style().unpolish(self.recv_status_badge)
+            self.recv_status_badge.style().polish(self.recv_status_badge)
+            self.receiver_info_label.setText(f"Listening on {get_local_ip()}:{port}")
+            self.refresh_dashboard()
         except Exception as e:
             if not silent:
                 self.show_error(str(e))
@@ -1247,59 +1373,49 @@ class MainWindow(QMainWindow):
             self.receiver_app = None
         self.start_receive_btn.setEnabled(True)
         self.stop_receive_btn.setEnabled(False)
-        self.receiver_info_label.setText("Receiver stopped.")
+        self.recv_status_badge.setText("● Disabled")
+        self.recv_status_badge.setObjectName("badgeError")
+        self.recv_status_badge.style().unpolish(self.recv_status_badge)
+        self.recv_status_badge.style().polish(self.recv_status_badge)
+        self.receiver_info_label.setText("Receiver disabled.")
+        self.refresh_dashboard()
 
     def stop_receiver_transfer(self):
         if self.receiver_app:
             self.receiver_app.stop_transfer()
         self.stop_recv_btn.setEnabled(False)
         self.pause_recv_btn.setEnabled(False)
-        self.pause_recv_btn.setText(self.lang_manager.get("pause"))
 
     def toggle_receiver_pause(self):
         if self.receiver_app:
             if not self.receiver_app.paused:
                 self.receiver_app.pause_transfer()
-                self.pause_recv_btn.setText(self.lang_manager.get("resume"))
+                self.pause_recv_btn.setText("Resume")
             else:
                 self.receiver_app.resume_transfer()
-                self.pause_recv_btn.setText(self.lang_manager.get("pause"))
+                self.pause_recv_btn.setText("Pause")
 
     def on_incoming_connection(self, sender_name, addr):
         self.receiver_info_label.setText(f"Incoming connection from {addr[0]}...")
 
     def on_connection_request(self, sender_name, p2p_app):
         client_socket = p2p_app._pending_client
-        try:
-            if self.auto_accept_checkbox.isChecked():
-                client_socket.sendall(b"P2P_ACCEPT")
-                self.receiver_info_label.setText(f"Auto-accepted connection from {sender_name}")
-                p2p_app.transfer_ready.emit(client_socket)
-                return
-
-            self.showNormal()
-            self.activateWindow()
-            self.raise_()
-            msg_box = TimedMessageBox(timeout_ms=15000, parent=self)
-            msg_box.setWindowTitle(self.lang_manager.get("msg_incoming_conn"))
-            msg_box.setText(self.lang_manager.get("msg_incoming_conn_body").format(sender_name))
-            msg_box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
-            msg_box.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint)
-            if msg_box.exec() == QMessageBox.StandardButton.Yes:
-                client_socket.sendall(b"P2P_ACCEPT")
-                self.receiver_info_label.setText(f"Accepted connection from {sender_name}")
-                p2p_app.transfer_ready.emit(client_socket)
-            else:
-                client_socket.sendall(b"P2P_DENY")
-                client_socket.close()
-                self.receiver_info_label.setText(f"Denied connection from {sender_name}")
-        except Exception as e:
-            try:
-                client_socket.sendall(b"P2P_DENY")
-                client_socket.close()
-            except Exception:
-                pass
-            self.show_error(str(e))
+        if self.auto_accept_checkbox.isChecked():
+            client_socket.sendall(b"P2P_ACCEPT")
+            p2p_app.transfer_ready.emit(client_socket)
+            return
+        self.showNormal()
+        self.activateWindow()
+        msg_box = TimedMessageBox(timeout_ms=15000, parent=self)
+        msg_box.setWindowTitle("Incoming Connection")
+        msg_box.setText(f"{sender_name} wants to connect. Allow?")
+        msg_box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        if msg_box.exec() == QMessageBox.StandardButton.Yes:
+            client_socket.sendall(b"P2P_ACCEPT")
+            p2p_app.transfer_ready.emit(client_socket)
+        else:
+            client_socket.sendall(b"P2P_DENY")
+            client_socket.close()
 
     def on_transfer_ready(self, client_socket):
         if self.receiver_app:
@@ -1309,36 +1425,24 @@ class MainWindow(QMainWindow):
 
     def on_transfer_permission_requested(self, num_files, client_socket):
         if self.auto_accept_checkbox.isChecked():
-            self.receiver_info_label.setText(f"Auto-receiving {num_files} file(s) into {self.save_dir}...")
             if self.receiver_app:
                 self.receiver_app.submit_permission_response(client_socket, True)
             return
-        file_text = "file" if num_files == 1 else "files"
         msg_box = TimedMessageBox(timeout_ms=20000, parent=self)
-        msg_box.setWindowTitle(self.lang_manager.get("msg_file_request"))
-        msg_box.setText(self.lang_manager.get("msg_file_request_body").format(num_files, file_text))
+        msg_box.setWindowTitle("Incoming File Request")
+        msg_box.setText(f"Sender wants to send {num_files} file(s). Accept?")
         msg_box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         approved = msg_box.exec() == QMessageBox.StandardButton.Yes
-        self.receiver_info_label.setText(
-            f"Receiving {num_files} {file_text}..." if approved else f"Denied transfer of {num_files} {file_text}"
-        )
         if self.receiver_app:
             self.receiver_app.submit_permission_response(client_socket, approved)
 
-    def on_data_received(self, sender, title, content):
-        self.log_history_entry("Receive", f"[Data] {title}", f"{len(content.encode('utf-8')) / 1024:.2f} KB", sender, "Success", speed="Instant")
-        self.show_notification("LANShare Data Received", f"From {sender}: {title}")
-        dlg = ReceivedDataDialog(sender, title, content, self.save_dir, self)
-        dlg.exec()
-
-    # ---------- Signals & Real-Time Stats ----------
+    # ---------- Signal Handlers ----------
     def _connect_sender_signals(self, app_instance):
         app_instance.progress_updated.connect(self.update_sender_progress)
         app_instance.file_status.connect(self.update_sender_file_status)
         app_instance.file_progress.connect(self.update_sender_file_progress)
         app_instance.error_occurred.connect(self.show_error)
         app_instance.connection_status.connect(self.on_connection_status)
-        app_instance.transfer_stats.connect(self.update_sender_stats)
         app_instance.transfer_stats_detail.connect(self.update_sender_stats_detail)
         app_instance.transfer_summary.connect(self.on_sender_transfer_summary)
         app_instance.transfer_completed.connect(self.on_sender_transfer_completed)
@@ -1350,7 +1454,6 @@ class MainWindow(QMainWindow):
         app_instance.error_occurred.connect(self.show_error)
         app_instance.connection_status.connect(self.on_connection_status)
         app_instance.incoming_connection.connect(self.on_incoming_connection)
-        app_instance.transfer_stats.connect(self.update_receiver_stats)
         app_instance.transfer_stats_detail.connect(self.update_receiver_stats_detail)
         app_instance.transfer_summary.connect(self.on_receiver_transfer_summary)
         app_instance.connection_requested.connect(self.on_connection_request)
@@ -1358,29 +1461,15 @@ class MainWindow(QMainWindow):
         app_instance.transfer_completed.connect(self.on_receiver_transfer_completed)
         app_instance.transfer_permission_requested.connect(self.on_transfer_permission_requested)
         app_instance.file_metadata.connect(self.update_receiver_file_metadata)
-        app_instance.data_received.connect(self.on_data_received)
+        app_instance.chat_received.connect(self.on_chat_received)
 
     def on_connection_status(self, msg):
-        if not msg:
-            return
-        if any(k in msg for k in ("Receiver", "Incoming", "Accepted", "Denied", "Announcing")):
-            self.receiver_info_label.setText(msg)
-        if any(k in msg for k in ("Connected to", "Disconnect", "Connection failed", "rejected", "cancelled")):
-            self.connection_status_label.setText(f"Connection: {msg}")
-            if "Disconnected" in msg or "Connection failed" in msg:
-                self._is_transferring = False
-                self.send_btn.setEnabled(bool(self.receiver_list.selectedItems()))
-                self.stop_btn.setEnabled(False)
-                self.pause_btn.setEnabled(False)
-                self.disconnect_btn.setEnabled(False)
-                self.connect_btn.setEnabled(bool(self.receiver_list.selectedItems()))
+        if msg:
+            self.connection_status_label.setText(f"Status: {msg}")
 
     def update_sender_progress(self, value):
         self.progress.setValue(value)
-        self.progress_label.setText(f"Progress: {value}%")
-
-    def update_sender_stats(self, speed, eta):
-        self.stats_label.setText(f"Speed: {speed} | ETA: {eta}")
+        self.progress_label.setText(f"{value}%")
 
     def update_sender_stats_detail(self, detail):
         done_mb = detail["transferred_bytes"] / (1024 * 1024)
@@ -1390,25 +1479,20 @@ class MainWindow(QMainWindow):
     def on_sender_transfer_summary(self, summary):
         self._last_send_speed = summary.get("avg_speed_str", "-")
         total_mb = summary["total_bytes"] / (1024 * 1024)
-        self.stats_label.setText(
-            f"Done: {summary['files']} file(s) ({total_mb:.2f} MB) in {summary['elapsed']:.2f}s • Avg {self._last_send_speed}"
-        )
+        self.stats_label.setText(f"Done: {summary['files']} file(s) ({total_mb:.2f} MB) • Avg {self._last_send_speed}")
 
     def on_sender_transfer_completed(self):
         self._is_transferring = False
-        self.connection_status_label.setText(self.lang_manager.get("connection_transfer_complete"))
         self.send_btn.setEnabled(True)
         self.stop_btn.setEnabled(False)
         self.pause_btn.setEnabled(False)
-        self.pause_btn.setText(self.lang_manager.get("pause"))
-        self.show_notification("LANShare Transfer Complete", "All selected files/folders were sent successfully!")
+        self.show_notification("Transfer Complete", "All selected files were sent successfully!")
+        QMessageBox.information(self, "Transfer Complete", "All selected files/folders were sent successfully!")
+        self.refresh_dashboard()
 
     def update_receiver_progress(self, value):
         self.receiver_progress.setValue(value)
-        self.receiver_progress_label.setText(f"Progress: {value}%")
-
-    def update_receiver_stats(self, speed, eta):
-        self.receiver_stats_label.setText(f"Speed: {speed} | ETA: {eta}")
+        self.receiver_progress_label.setText(f"{value}%")
 
     def update_receiver_stats_detail(self, detail):
         done_mb = detail["transferred_bytes"] / (1024 * 1024)
@@ -1418,242 +1502,156 @@ class MainWindow(QMainWindow):
     def on_receiver_transfer_summary(self, summary):
         self._last_recv_speed = summary.get("avg_speed_str", "-")
         total_mb = summary["total_bytes"] / (1024 * 1024)
-        self.receiver_stats_label.setText(
-            f"Saved: {summary['files']} file(s) ({total_mb:.2f} MB) in {summary['elapsed']:.2f}s • Avg {self._last_recv_speed}"
-        )
+        self.receiver_stats_label.setText(f"Saved: {summary['files']} file(s) ({total_mb:.2f} MB) • Avg {self._last_recv_speed}")
 
     def on_receiver_transfer_completed(self):
-        self.receiver_info_label.setText(f"Transfer complete! Files saved to {self.save_dir}")
         self.stop_recv_btn.setEnabled(False)
         self.pause_recv_btn.setEnabled(False)
-        self.pause_recv_btn.setText(self.lang_manager.get("pause"))
-        self.show_notification("LANShare Files Received", f"Saved automatically to {self.save_dir}")
+        self.show_notification("Files Received", f"Saved to {self.save_dir}")
+        self.refresh_dashboard()
 
     def update_sender_file_progress(self, filename, percent):
-        for row in range(self.file_table.rowCount()):
-            item = self.file_table.item(row, 0)
-            if item:
-                orig_name = item.data(Qt.ItemDataRole.UserRole + 1) or item.text()
-                if orig_name == filename or os.path.basename(filename) == orig_name:
-                    self.file_table.setItem(row, 3, QTableWidgetItem(f"{percent}%"))
-                    break
+        for r in range(self.file_table.rowCount()):
+            item = self.file_table.item(r, 0)
+            if item and (item.data(Qt.ItemDataRole.UserRole + 1) == filename or os.path.basename(filename) == item.data(Qt.ItemDataRole.UserRole + 1)):
+                self.file_table.setItem(r, 3, QTableWidgetItem(f"{percent}%"))
+                break
 
     def update_receiver_file_progress(self, filename, percent):
-        for row in range(self.received_files_table.rowCount()):
-            item = self.received_files_table.item(row, 0)
-            if item and (item.data(Qt.ItemDataRole.UserRole) or item.text()) == filename:
-                self.received_files_table.setItem(row, 3, QTableWidgetItem(f"{percent}%"))
+        for r in range(self.received_files_table.rowCount()):
+            item = self.received_files_table.item(r, 0)
+            if item and item.data(Qt.ItemDataRole.UserRole) == filename:
+                self.received_files_table.setItem(r, 3, QTableWidgetItem(f"{percent}%"))
                 break
 
     def update_sender_file_status(self, filename, status):
-        for row in range(self.file_table.rowCount()):
-            item = self.file_table.item(row, 0)
-            if item:
-                orig_name = item.data(Qt.ItemDataRole.UserRole + 1) or item.text()
-                if orig_name == filename or os.path.basename(filename) == orig_name:
-                    status_widget = QTableWidgetItem(status)
-                    if status.lower() in ("sent", "complete", "already present"):
-                        status_widget.setBackground(Qt.GlobalColor.darkGreen)
-                        try:
-                            peer = self.selected_peer_label.text().replace(self.lang_manager.get("selected_prefix"), "")
-                            size_mb = self.file_table.item(row, 1).text()
-                            fp = item.data(Qt.ItemDataRole.UserRole) or ""
-                            speed = getattr(self, "_last_send_speed", "-")
-                            self.log_history_entry("Send", orig_name, size_mb, peer, "Success", speed=speed, path=fp)
-                        except Exception as e:
-                            logging.error(f"Failed to log sender history: {e}")
-                    self.file_table.setItem(row, 3, status_widget)
-                    break
+        for r in range(self.file_table.rowCount()):
+            item = self.file_table.item(r, 0)
+            if item and (item.data(Qt.ItemDataRole.UserRole + 1) == filename or os.path.basename(filename) == item.data(Qt.ItemDataRole.UserRole + 1)):
+                sw = QTableWidgetItem(status)
+                if status.lower() in ("sent", "complete", "already present"):
+                    peer = self.selected_peer_label.text().replace("Selected: ", "")
+                    self.log_history_entry("Send", item.data(Qt.ItemDataRole.UserRole + 1), self.file_table.item(r, 1).text(), peer, "Success", speed=getattr(self, "_last_send_speed", "-"), path=item.data(Qt.ItemDataRole.UserRole) or "")
+                self.file_table.setItem(r, 3, sw)
+                break
 
     def update_receiver_file_metadata(self, filename, size_bytes):
         self._add_to_received_files(filename)
-        size_mb = size_bytes / (1024 * 1024)
-        for row in range(self.received_files_table.rowCount()):
-            item = self.received_files_table.item(row, 0)
-            if item and (item.data(Qt.ItemDataRole.UserRole) or item.text()) == filename:
-                self.received_files_table.setItem(row, 1, QTableWidgetItem(f"{size_mb:.2f}"))
+        for r in range(self.received_files_table.rowCount()):
+            item = self.received_files_table.item(r, 0)
+            if item and item.data(Qt.ItemDataRole.UserRole) == filename:
+                self.received_files_table.setItem(r, 1, QTableWidgetItem(f"{size_bytes / (1024 * 1024):.2f}"))
                 break
 
     def update_receiver_file_status(self, filename, status):
         if status.lower() in ("receiving", "received", "extracted", "already present"):
             self._add_to_received_files(filename)
-        for row in range(self.received_files_table.rowCount()):
-            item = self.received_files_table.item(row, 0)
-            if item and (item.data(Qt.ItemDataRole.UserRole) or item.text()) == filename:
-                status_widget = QTableWidgetItem(status)
+        for r in range(self.received_files_table.rowCount()):
+            item = self.received_files_table.item(r, 0)
+            if item and item.data(Qt.ItemDataRole.UserRole) == filename:
+                self.received_files_table.setItem(r, 3, QTableWidgetItem(status))
                 if status.lower() in ("received", "complete", "extracted", "already present"):
-                    status_widget.setBackground(Qt.GlobalColor.darkGreen)
-                    try:
-                        peer = self.receiver_app.peer_name if self.receiver_app and self.receiver_app.peer_name else "Sender"
-                        size_mb = self.received_files_table.item(row, 1).text()
-                        path_str = self.received_files_table.item(row, 2).text()
-                        speed = getattr(self, "_last_recv_speed", "-")
-                        self.log_history_entry("Receive", filename, size_mb, peer, "Success", speed=speed, path=path_str)
-                    except Exception as e:
-                        logging.error(f"Failed to log receiver history: {e}")
-                elif "error" in status.lower():
-                    status_widget.setBackground(Qt.GlobalColor.darkRed)
-                self.received_files_table.setItem(row, 3, status_widget)
+                    peer = self.receiver_app.peer_name if self.receiver_app and self.receiver_app.peer_name else "Sender"
+                    self.log_history_entry("Receive", filename, self.received_files_table.item(r, 1).text(), peer, "Success", speed=getattr(self, "_last_recv_speed", "-"), path=self.received_files_table.item(r, 2).text())
                 break
 
     def _add_to_received_files(self, filename):
-        for row in range(self.received_files_table.rowCount()):
-            item = self.received_files_table.item(row, 0)
-            if item and (item.data(Qt.ItemDataRole.UserRole) or item.text()) == filename:
+        for r in range(self.received_files_table.rowCount()):
+            item = self.received_files_table.item(r, 0)
+            if item and item.data(Qt.ItemDataRole.UserRole) == filename:
                 return
-        row = self.received_files_table.rowCount()
-        self.received_files_table.insertRow(row)
-        rel_os = filename.replace("/", os.sep)
-        file_path = os.path.join(self.save_dir, rel_os) if self.save_dir else rel_os
-        name_item = QTableWidgetItem(filename)
-        name_item.setData(Qt.ItemDataRole.UserRole, filename)
-        self.received_files_table.setItem(row, 0, name_item)
-        self.received_files_table.setItem(row, 1, QTableWidgetItem("0.00"))
-        self.received_files_table.setItem(row, 2, QTableWidgetItem(file_path))
-        self.received_files_table.setItem(row, 3, QTableWidgetItem(self.lang_manager.get("status_receiving")))
+        r = self.received_files_table.rowCount()
+        self.received_files_table.insertRow(r)
+        fp = os.path.join(self.save_dir, filename.replace("/", os.sep))
+        ni = QTableWidgetItem(filename)
+        ni.setData(Qt.ItemDataRole.UserRole, filename)
+        self.received_files_table.setItem(r, 0, ni)
+        self.received_files_table.setItem(r, 1, QTableWidgetItem("0.00"))
+        self.received_files_table.setItem(r, 2, QTableWidgetItem(fp))
+        self.received_files_table.setItem(r, 3, QTableWidgetItem("Receiving"))
 
     def show_error(self, message):
-        if not message:
-            return
-        self._is_transferring = False
-        self.stop_btn.setEnabled(False)
-        self.pause_btn.setEnabled(False)
-        self.send_btn.setEnabled(bool(self.receiver_list.selectedItems()) or (self.sender_app and self.sender_app.connected))
-        QMessageBox.warning(self, "LANShare Error", message)
-        logging.error(f"Error shown: {message}")
+        if message:
+            self._is_transferring = False
+            self.stop_btn.setEnabled(False)
+            self.pause_btn.setEnabled(False)
+            self.send_btn.setEnabled(bool(self.receiver_list.selectedItems()) or bool(self.sender_app and self.sender_app.connected))
+            QMessageBox.warning(self, "LANShare Error", message)
 
     def choose_save_folder(self):
-        d = QFileDialog.getExistingDirectory(self, self.lang_manager.get("set_save_folder"))
+        d = QFileDialog.getExistingDirectory(self, "Choose Save Folder")
         if d:
             self.save_dir = d
             self.settings_manager.set("save_dir", d)
-            self.save_dir_display.setText(f"Save to: {d}")
-            if hasattr(self, "web_thread") and self.web_thread and self.web_thread.isRunning():
-                self.web_thread.update_directory(self.save_dir)
+            self.save_dir_display.setText(d)
             if self.receiver_app:
                 self.receiver_app.set_save_dir(d)
-            self.update_folder_info()
-            QMessageBox.information(self, "Save Folder Updated", f"Files will be saved to:\n{d}")
+            if hasattr(self, "web_thread") and self.web_thread and self.web_thread.isRunning():
+                self.web_thread.update_directory(d)
 
     # ---------- Context Menus ----------
-    def show_sender_file_context_menu(self, position):
-        self._show_file_context_menu(self.file_table, position, is_sender=True)
+    def show_sender_file_context_menu(self, pos):
+        self._show_file_context_menu(self.file_table, pos, is_sender=True)
 
-    def show_receiver_file_context_menu(self, position):
-        self._show_file_context_menu(self.received_files_table, position, is_sender=False)
+    def show_receiver_file_context_menu(self, pos):
+        self._show_file_context_menu(self.received_files_table, pos, is_sender=False)
 
-    def show_history_context_menu(self, position):
-        self._show_file_context_menu(self.history_table, position, is_history=True)
+    def show_history_context_menu(self, pos):
+        self._show_file_context_menu(self.history_table, pos, is_history=True)
 
-    def show_mobile_context_menu(self, position):
-        self._show_file_context_menu(self.mobile_history_table, position, is_mobile=True)
-
-    def _show_file_context_menu(self, table_widget, position, is_sender=False, is_history=False, is_mobile=False):
+    def _show_file_context_menu(self, table, pos, is_sender=False, is_history=False):
         menu = QMenu()
-        open_action = menu.addAction("Open")
-        open_dir_action = menu.addAction("Open Containing Folder")
-        props_action = menu.addAction("Properties")
-        menu.addSeparator()
-        delete_list_action = menu.addAction("Remove from List")
-        delete_disk_action = None
-        if not is_sender and not is_history and not is_mobile:
-            delete_disk_action = menu.addAction("Delete from Disk")
-
-        action = menu.exec(table_widget.viewport().mapToGlobal(position))
-        if not action:
+        open_act = menu.addAction("Open")
+        dir_act = menu.addAction("Open Containing Folder")
+        rem_act = menu.addAction("Remove from List")
+        act = menu.exec(table.viewport().mapToGlobal(pos))
+        if not act:
             return
-        selected_rows = table_widget.selectionModel().selectedRows()
-        if not selected_rows:
+        rows = table.selectionModel().selectedRows()
+        if not rows:
             return
-        row = selected_rows[0].row()
-
-        filepath = None
+        row = rows[0].row()
+        fp = None
         if is_sender:
-            item = table_widget.item(row, 0)
-            filepath = item.data(Qt.ItemDataRole.UserRole) if item else None
+            fp = table.item(row, 0).data(Qt.ItemDataRole.UserRole)
         elif is_history:
-            item = table_widget.item(row, 2)
-            filepath = item.data(Qt.ItemDataRole.UserRole) if item else None
-            if not filepath and item:
-                guess = os.path.join(self.save_dir, item.text().replace("/", os.sep))
-                if os.path.exists(guess):
-                    filepath = guess
-        elif is_mobile:
-            file_item = table_widget.item(row, 1)
-            filepath = file_item.data(Qt.ItemDataRole.UserRole) if file_item else None
+            fp = table.item(row, 2).data(Qt.ItemDataRole.UserRole)
         else:
-            path_item = table_widget.item(row, 2)
-            filepath = path_item.text() if path_item else None
-
-        if action == open_action:
-            if filepath and os.path.exists(filepath):
-                self.open_file_in_os(filepath)
-            else:
-                QMessageBox.warning(self, "Not Found", f"Path not found: {filepath}")
-        elif action == open_dir_action:
-            folder = filepath if (filepath and os.path.isdir(filepath)) else (os.path.dirname(filepath) if filepath else self.save_dir)
+            fp = table.item(row, 2).text()
+        if act == open_act and fp and os.path.exists(fp):
+            self.open_file_in_os(fp)
+        elif act == dir_act:
+            folder = fp if (fp and os.path.isdir(fp)) else (os.path.dirname(fp) if fp else self.save_dir)
             if folder and os.path.exists(folder):
                 self.open_file_in_os(folder)
-        elif action == props_action:
-            self.show_file_properties(filepath)
-        elif action == delete_list_action:
-            if is_sender:
-                item = table_widget.item(row, 0)
-                fp = item.data(Qt.ItemDataRole.UserRole) if item else None
-                table_widget.removeRow(row)
-                if fp in self.filenames:
-                    self.filenames.remove(fp)
-            else:
-                table_widget.removeRow(row)
-                if is_mobile:
-                    self.save_mobile_history()
-        elif action == delete_disk_action and filepath and os.path.exists(filepath):
-            reply = QMessageBox.question(
-                self, "Delete File", f"Permanently delete '{os.path.basename(filepath)}'?",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            )
-            if reply == QMessageBox.StandardButton.Yes:
-                os.remove(filepath)
-                table_widget.removeRow(row)
+        elif act == rem_act:
+            table.removeRow(row)
+            if is_sender and fp in self.filenames:
+                self.filenames.remove(fp)
 
     def open_file_in_os(self, filepath):
         try:
-            if filepath:
+            if filepath and os.path.exists(filepath):
                 os.startfile(os.path.normpath(filepath))
         except Exception as e:
             QMessageBox.critical(self, "Error", f"Could not open: {e}")
-
-    def show_file_properties(self, filepath):
-        if filepath and os.path.exists(filepath):
-            name = os.path.basename(filepath)
-            if os.path.isdir(filepath):
-                total_bytes, count = self.get_dir_stats(filepath)
-                size = f"{total_bytes / (1024 * 1024):.2f} MB ({count} files)"
-            else:
-                size = f"{os.path.getsize(filepath) / (1024 * 1024):.2f} MB ({os.path.getsize(filepath):,} bytes)"
-        else:
-            name, size = "Unknown", "Unknown"
-        QMessageBox.information(self, "Properties", f"Name: {name}\nPath: {filepath or 'Unknown'}\nSize: {size}")
 
     # ---------- History ----------
     def populate_history_table(self):
         self.history_table.setRowCount(0)
         for entry in self.history_manager.get_history():
-            row = self.history_table.rowCount()
-            self.history_table.insertRow(row)
-            self.history_table.setItem(row, 0, QTableWidgetItem(entry.get("timestamp", "")))
-            direction = entry.get("direction", "")
-            dir_disp = self.lang_manager.get("direction_send") if direction == "Send" else self.lang_manager.get("direction_receive")
-            self.history_table.setItem(row, 1, QTableWidgetItem(dir_disp))
-
-            fname_item = QTableWidgetItem(entry.get("filename", ""))
+            r = self.history_table.rowCount()
+            self.history_table.insertRow(r)
+            self.history_table.setItem(r, 0, QTableWidgetItem(entry.get("timestamp", "")))
+            self.history_table.setItem(r, 1, QTableWidgetItem(entry.get("direction", "")))
+            fi = QTableWidgetItem(entry.get("filename", ""))
             if entry.get("path"):
-                fname_item.setData(Qt.ItemDataRole.UserRole, entry["path"])
-            self.history_table.setItem(row, 2, fname_item)
-            self.history_table.setItem(row, 3, QTableWidgetItem(str(entry.get("size_mb", ""))))
-            self.history_table.setItem(row, 4, QTableWidgetItem(entry.get("peer", "")))
-            self.history_table.setItem(row, 5, QTableWidgetItem(entry.get("speed", "-")))
-            self.history_table.setItem(row, 6, QTableWidgetItem(entry.get("status", "")))
+                fi.setData(Qt.ItemDataRole.UserRole, entry["path"])
+            self.history_table.setItem(r, 2, fi)
+            self.history_table.setItem(r, 3, QTableWidgetItem(str(entry.get("size_mb", ""))))
+            self.history_table.setItem(r, 4, QTableWidgetItem(entry.get("peer", "")))
+            self.history_table.setItem(r, 5, QTableWidgetItem(entry.get("speed", "-")))
+            self.history_table.setItem(r, 6, QTableWidgetItem(entry.get("status", "")))
 
     def log_history_entry(self, direction, filename, size_mb, peer, status, speed="-", path=""):
         self.history_manager.add_entry(direction, filename, size_mb, peer, status, speed=speed, path=path)
@@ -1662,30 +1660,22 @@ class MainWindow(QMainWindow):
     def clear_history(self):
         self.history_manager.clear_history()
         self.populate_history_table()
-        QMessageBox.information(self, self.lang_manager.get("msg_history_cleared"), self.lang_manager.get("msg_history_cleared_body"))
+        self.refresh_dashboard()
 
     def export_history_csv(self):
-        default_path = os.path.join(self.save_dir or os.path.expanduser("~"), "lanshare_transfer_history.csv")
-        csv_path, _ = QFileDialog.getSaveFileName(self, "Export Transfer History", default_path, "CSV Files (*.csv)")
-        if csv_path:
-            try:
-                self.history_manager.export_csv(csv_path)
-                QMessageBox.information(self, "Exported", f"History exported to:\n{csv_path}")
-            except Exception as e:
-                self.show_error(f"Failed to export history: {e}")
+        path, _ = QFileDialog.getSaveFileName(self, "Export History CSV", os.path.join(self.save_dir, "lanshare_history.csv"), "CSV Files (*.csv)")
+        if path:
+            self.history_manager.export_csv(path)
+            QMessageBox.information(self, "Exported", f"History exported to:\n{path}")
 
     # ---------- Mobile Web Server ----------
     def start_web_server(self):
-        if not self.save_dir or not os.path.exists(self.save_dir):
-            QMessageBox.warning(self, "Error", "Save directory not set or invalid.")
-            return
-        current_lang = self.settings_manager.get("language", "en")
-        self.web_thread = WebServerThread(self.save_dir, lang_code=current_lang)
-        self.web_thread.status_msg.connect(self.update_web_status)
-        self.web_thread.error_occurred.connect(self.show_web_error)
+        self.web_thread = WebServerThread(self.save_dir, lang_code=self.settings_manager.get("language", "en"))
+        self.web_thread.status_msg.connect(lambda m: (self.web_status_label.setText(m), self.web_url_label.setText(f"URL: {m.split(': ', 1)[1]}") if "http" in m else None))
+        self.web_thread.error_occurred.connect(lambda e: QMessageBox.critical(self, "Web Server Error", e))
         self.web_thread.transfer_log.connect(self.on_web_transfer)
-        self.web_thread.otp_generated.connect(self.on_otp_generated)
-        self.web_thread.device_connected.connect(self.on_device_connected)
+        self.web_thread.otp_generated.connect(lambda otp: self.otp_display.setText(f"Code: {otp}"))
+        self.web_thread.device_connected.connect(lambda ip, name: (self.devices_list.addItem(f"{name} ({ip})"), self.devices_count_label.setText(f"Authorized Devices: {self.devices_list.count()}/{MAX_CONNECTIONS}")))
         self.web_thread.start()
         self.start_web_btn.setEnabled(False)
         self.stop_web_btn.setEnabled(True)
@@ -1700,184 +1690,76 @@ class MainWindow(QMainWindow):
         self.start_web_btn.setEnabled(True)
         self.stop_web_btn.setEnabled(False)
         self.reset_code_btn.setEnabled(False)
-        self.otp_display.setText("-")
+        self.otp_display.setText("Code: -")
         self.devices_list.clear()
-        self.update_devices_count()
         self.web_active = False
-        self.web_status_label.setText(self.lang_manager.get("mobile_server_stopped"))
+        self.web_status_label.setText("Mobile Server: Stopped")
         self.web_url_label.setText("URL: -")
-
-    def update_web_status(self, msg):
-        self.web_status_label.setText(msg)
-        if "http" in msg:
-            url = msg.split(": ", 1)[1]
-            self.web_url_label.setText(f"URL: {url}")
-
-    def show_web_error(self, err):
-        QMessageBox.critical(self, "Web Server Error", err)
-        self.stop_web_server()
-
-    def on_otp_generated(self, otp):
-        self.otp_display.setText(otp)
-
-    def on_device_connected(self, ip, device_name):
-        self.devices_list.addItem(f"{device_name} ({ip})")
-        self.update_devices_count()
-
-    def update_devices_count(self):
-        count = self.devices_list.count()
-        self.devices_count_label.setText(self.lang_manager.get("mobile_connections").format(count, MAX_CONNECTIONS))
 
     def reset_otp_code(self):
         if hasattr(self, "web_thread") and self.web_thread:
-            new_code = self.web_thread.reset_otp()
+            code = self.web_thread.reset_otp()
             self.devices_list.clear()
-            self.update_devices_count()
-            QMessageBox.information(self, "Code Reset", f"New Connection Code: {new_code}")
+            QMessageBox.information(self, "Code Reset", f"New Connection Code: {code}")
 
     def on_web_transfer(self, direction, filename, size_mb, peer):
-        row = self.mobile_history_table.rowCount()
-        self.mobile_history_table.insertRow(row)
-        time_str = time.strftime("%H:%M:%S")
-        trans_key = "mobile_upload" if "Upload" in direction else "mobile_download"
-        if "Sent" in direction or "Send" in direction:
-            trans_key = "mobile_sent"
-        type_item = QTableWidgetItem(self.lang_manager.get(trans_key))
-        type_item.setData(Qt.ItemDataRole.UserRole, trans_key)
-        self.mobile_history_table.setItem(row, 0, type_item)
-        fname_item = QTableWidgetItem(filename)
-        fname_item.setData(Qt.ItemDataRole.UserRole, os.path.join(self.save_dir, filename))
-        self.mobile_history_table.setItem(row, 1, fname_item)
-        self.mobile_history_table.setItem(row, 2, QTableWidgetItem(f"{size_mb:.2f} MB"))
-        self.mobile_history_table.setItem(row, 3, QTableWidgetItem(time_str))
+        r = self.mobile_history_table.rowCount()
+        self.mobile_history_table.insertRow(r)
+        self.mobile_history_table.setItem(r, 0, QTableWidgetItem(direction))
+        self.mobile_history_table.setItem(r, 1, QTableWidgetItem(filename))
+        self.mobile_history_table.setItem(r, 2, QTableWidgetItem(f"{size_mb:.2f} MB"))
+        self.mobile_history_table.setItem(r, 3, QTableWidgetItem(time.strftime("%H:%M:%S")))
         self.save_mobile_history()
-        self.update_folder_info()
-        self.show_notification(f"{direction} Complete", f"{filename} ({size_mb:.2f} MB)")
 
     def share_files_to_mobile(self):
-        if not self.save_dir or not os.path.exists(self.save_dir):
-            QMessageBox.warning(self, "Error", "Please set a Shared Folder first.")
-            return
         files, _ = QFileDialog.getOpenFileNames(self, "Select Files to Share")
         if not files:
             return
-        recipients = ["*"]
-        if self.web_active and self.web_thread:
-            devices = self.web_thread.get_authorized_devices()
-            if devices:
-                dialog = RecipientSelectionDialog(devices, self.lang_manager, self)
-                if dialog.exec() == QDialog.DialogCode.Accepted:
-                    recipients = dialog.get_selected_recipients()
-                else:
-                    return
-        count = 0
-        skipped = []
-        for file_path in files:
-            try:
-                dest_path = os.path.join(self.save_dir, os.path.basename(file_path))
-                if os.path.exists(dest_path):
-                    skipped.append(os.path.basename(file_path))
-                    continue
-                shutil.copy2(file_path, self.save_dir)
-                count += 1
-                fname = os.path.basename(file_path)
-                fsize = os.path.getsize(file_path) / (1024 * 1024)
-                row = self.mobile_history_table.rowCount()
-                self.mobile_history_table.insertRow(row)
-                type_item = QTableWidgetItem(self.lang_manager.get("mobile_sent"))
-                type_item.setData(Qt.ItemDataRole.UserRole, "mobile_sent")
-                self.mobile_history_table.setItem(row, 0, type_item)
-                fname_item = QTableWidgetItem(fname)
-                fname_item.setData(Qt.ItemDataRole.UserRole, file_path)
-                self.mobile_history_table.setItem(row, 1, fname_item)
-                self.mobile_history_table.setItem(row, 2, QTableWidgetItem(f"{fsize:.2f} MB"))
-                self.mobile_history_table.setItem(row, 3, QTableWidgetItem(time.strftime("%H:%M:%S")))
-                if self.web_active and self.web_thread:
-                    self.web_thread.set_file_recipients(fname, recipients)
-                    self.web_thread.add_share_history(fname, fsize, recipients)
-            except Exception as e:
-                QMessageBox.critical(self, "Share Error", f"Failed to share '{os.path.basename(file_path)}':\n{e}")
-        self.save_mobile_history()
-        self.update_folder_info()
-        if skipped:
-            QMessageBox.warning(self, "Files Skipped", f"Added {count} file(s); skipped {len(skipped)} duplicate(s).")
-        elif count > 0:
-            QMessageBox.information(self, "Success", f"Added {count} file(s) to Mobile Share.")
-
-    def update_folder_info(self):
-        if not self.save_dir or not os.path.exists(self.save_dir):
-            if hasattr(self, "folder_path_label"):
-                self.folder_path_label.setText("No folder set")
-                self.folder_stats_label.setText("0 files, 0.00 MB")
-            return
-        if hasattr(self, "folder_path_label"):
-            self.folder_path_label.setText(self.save_dir)
-            try:
-                files = [f for f in os.listdir(self.save_dir) if os.path.isfile(os.path.join(self.save_dir, f))]
-                total_size = sum(os.path.getsize(os.path.join(self.save_dir, f)) for f in files)
-                self.folder_stats_label.setText(f"{len(files)} files, {total_size / (1024 * 1024):.2f} MB")
-            except Exception:
-                self.folder_stats_label.setText("Error reading folder")
+        for fp in files:
+            dest = os.path.join(self.save_dir, os.path.basename(fp))
+            if not os.path.exists(dest):
+                shutil.copy2(fp, self.save_dir)
 
     def load_mobile_history(self):
-        try:
-            if os.path.exists("mobile_history.json"):
+        if os.path.exists("mobile_history.json"):
+            try:
                 with open("mobile_history.json", "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                self.mobile_history_table.setRowCount(0)
-                for entry in data:
-                    row = self.mobile_history_table.rowCount()
-                    self.mobile_history_table.insertRow(row)
-                    type_str = entry.get("type", "")
-                    type_item = QTableWidgetItem(type_str)
-                    if type_str in ("Sent to Mobile", "mobile_sent"):
-                        type_item.setText(self.lang_manager.get("mobile_sent"))
-                        type_item.setData(Qt.ItemDataRole.UserRole, "mobile_sent")
-                    elif type_str in ("Mobile Upload", "mobile_upload") or "Upload" in type_str:
-                        type_item.setText(self.lang_manager.get("mobile_upload"))
-                        type_item.setData(Qt.ItemDataRole.UserRole, "mobile_upload")
-                    elif type_str in ("Mobile Download", "mobile_download") or "Download" in type_str:
-                        type_item.setText(self.lang_manager.get("mobile_download"))
-                        type_item.setData(Qt.ItemDataRole.UserRole, "mobile_download")
-                    self.mobile_history_table.setItem(row, 0, type_item)
-                    filename_item = QTableWidgetItem(entry.get("file", ""))
-                    if entry.get("path"):
-                        filename_item.setData(Qt.ItemDataRole.UserRole, entry["path"])
-                    self.mobile_history_table.setItem(row, 1, filename_item)
-                    self.mobile_history_table.setItem(row, 2, QTableWidgetItem(entry.get("size", "")))
-                    self.mobile_history_table.setItem(row, 3, QTableWidgetItem(entry.get("time", "")))
-        except Exception as e:
-            logging.error(f"Failed to load mobile history: {e}")
+                    for e in json.load(f):
+                        r = self.mobile_history_table.rowCount()
+                        self.mobile_history_table.insertRow(r)
+                        self.mobile_history_table.setItem(r, 0, QTableWidgetItem(e.get("type", "")))
+                        self.mobile_history_table.setItem(r, 1, QTableWidgetItem(e.get("file", "")))
+                        self.mobile_history_table.setItem(r, 2, QTableWidgetItem(e.get("size", "")))
+                        self.mobile_history_table.setItem(r, 3, QTableWidgetItem(e.get("time", "")))
+            except Exception:
+                pass
 
     def save_mobile_history(self):
         data = []
-        try:
-            for i in range(self.mobile_history_table.rowCount()):
-                type_item = self.mobile_history_table.item(i, 0)
-                type_val = type_item.data(Qt.ItemDataRole.UserRole) or type_item.text()
-                file_item = self.mobile_history_table.item(i, 1)
-                data.append({
-                    "type": type_val,
-                    "file": file_item.text(),
-                    "path": file_item.data(Qt.ItemDataRole.UserRole) or "",
-                    "size": self.mobile_history_table.item(i, 2).text(),
-                    "time": self.mobile_history_table.item(i, 3).text(),
-                })
-            with open("mobile_history.json", "w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False)
-        except Exception as e:
-            logging.error(f"Failed to save mobile history: {e}")
-
-    def clear_mobile_history(self):
-        self.mobile_history_table.setRowCount(0)
-        self.save_mobile_history()
+        for i in range(self.mobile_history_table.rowCount()):
+            data.append({
+                "type": self.mobile_history_table.item(i, 0).text(),
+                "file": self.mobile_history_table.item(i, 1).text(),
+                "size": self.mobile_history_table.item(i, 2).text(),
+                "time": self.mobile_history_table.item(i, 3).text(),
+            })
+        with open("mobile_history.json", "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False)
 
     # ---------- Tray & Shutdown ----------
-    @pyqtSlot(QSystemTrayIcon.ActivationReason)
-    def on_tray_icon_activated(self, reason):
-        if reason == QSystemTrayIcon.ActivationReason.DoubleClick:
-            self.showNormal()
-            self.activateWindow()
+    def _setup_tray(self, icon_path):
+        self.tray_icon = QSystemTrayIcon(self)
+        self.tray_icon.setIcon(QIcon(icon_path) if os.path.exists(icon_path) else self.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon))
+        menu = QMenu()
+        a_restore = QAction("Restore LANShare", self)
+        a_restore.triggered.connect(self.showNormal)
+        a_quit = QAction("Quit", self)
+        a_quit.triggered.connect(self.quit_app)
+        menu.addAction(a_restore)
+        menu.addAction(a_quit)
+        self.tray_icon.setContextMenu(menu)
+        self.tray_icon.show()
+        self.tray_icon.activated.connect(lambda reason: self.showNormal() if reason == QSystemTrayIcon.ActivationReason.DoubleClick else None)
 
     def show_notification(self, title, message):
         if self.tray_icon.isVisible():
@@ -1893,14 +1775,12 @@ class MainWindow(QMainWindow):
             self.hide()
             self.show_notification("LANShare", "LANShare is running in the system tray.")
             return
-
         self.settings_manager.set("window_width", self.width())
         self.settings_manager.set("window_height", self.height())
         self.settings_manager.set("window_x", self.x())
         self.settings_manager.set("window_y", self.y())
         self.settings_manager.set("auto_accept", self.auto_accept_checkbox.isChecked())
         self.settings_manager.set("auto_refresh", self.auto_refresh_checkbox.isChecked())
-
         if self.sender_app:
             self.sender_app.stop()
         if self.receiver_app:
@@ -1908,12 +1788,6 @@ class MainWindow(QMainWindow):
         if hasattr(self, "web_thread") and self.web_thread and self.web_thread.isRunning():
             self.web_thread.stop()
             self.web_thread.wait(2000)
-        if self.md5_worker and self.md5_worker.isRunning():
-            self.md5_worker.cancel()
-            self.md5_worker.wait(500)
-        if self.discovery_worker and self.discovery_worker.isRunning():
-            self.discovery_worker.wait(500)
-
         self.tray_icon.hide()
         event.accept()
         QApplication.quit()
